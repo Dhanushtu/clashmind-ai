@@ -81,7 +81,7 @@ export function WarCommandCenterView() {
           <div className="flex items-start gap-4">
             <img
               src="/assets/clashmind-emblem.png"
-              alt="ClashMind AI Citadel Crest"
+              alt="Ordinus Citadel Crest"
               className="hidden h-20 w-20 shrink-0 rounded-2xl border-2 border-amber-400/80 bg-black/40 object-cover shadow-xl sm:block"
             />
             <div className="space-y-2">

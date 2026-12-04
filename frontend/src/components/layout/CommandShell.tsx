@@ -251,12 +251,12 @@ export function CommandShell({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-3">
             <img
               src="/assets/clashmind-emblem.png"
-              alt="ClashMind AI Crest"
+              alt="Ordinus Crest"
               className="h-10 w-10 rounded-xl border-2 border-amber-400/70 bg-black/40 object-cover shadow"
             />
             <div>
               <div className="font-game-display text-sm font-extrabold tracking-wider text-amber-200 uppercase">
-                ClashMind AI
+                Ordinus
               </div>
               <div className="font-mono text-[10px] tracking-widest text-emerald-300 uppercase">
                 War Citadel Command
