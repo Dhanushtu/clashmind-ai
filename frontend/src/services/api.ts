@@ -20,6 +20,8 @@ import type {
 } from '../types/warRoom';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
+const DEFAULT_API_TIMEOUT_MS = 30_000;
+const UPLOAD_TIMEOUT_MS = 120_000;
 
 export class ApiClientError extends Error {
   status: number;
@@ -35,14 +37,53 @@ export class ApiClientError extends Error {
   }
 }
 
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit | undefined,
+  timeoutMs: number
+): Promise<Response> {
+  const controller = new AbortController();
+  const externalSignal = init?.signal;
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new ApiClientError(`Request timed out after ${Math.round(timeoutMs / 1000)}s.`, 408, 'REQUEST_TIMEOUT');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+    }
+  }
+}
+
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
+  const isLongOp = path.includes('/orchestrate') || path.includes('/train');
+  const response = await fetchWithTimeout(
+    `${API_BASE}${path}`,
+    {
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(init?.headers ?? {}),
+      },
     },
-    ...init,
-  });
+    isLongOp ? UPLOAD_TIMEOUT_MS : DEFAULT_API_TIMEOUT_MS
+  );
 
   if (response.status === 204) {
     return undefined as T;
@@ -231,10 +272,14 @@ export const visualLabApi = {
     const formData = new FormData();
     formData.append('file', file);
     if (onProgress) onProgress(15);
-    const res = await fetch(`${API_BASE}/visual-lab/sessions/${sessionId}/images`, {
-      method: 'POST',
-      body: formData,
-    });
+    const res = await fetchWithTimeout(
+      `${API_BASE}/visual-lab/sessions/${sessionId}/images`,
+      {
+        method: 'POST',
+        body: formData,
+      },
+      UPLOAD_TIMEOUT_MS
+    );
     if (onProgress) onProgress(95);
     const text = await res.text();
     const body = text ? JSON.parse(text) : null;
@@ -256,10 +301,14 @@ export const visualLabApi = {
     const formData = new FormData();
     formData.append('file', file);
     if (onProgress) onProgress(20);
-    const res = await fetch(`${API_BASE}/visual-lab/sessions/${sessionId}/videos`, {
-      method: 'POST',
-      body: formData,
-    });
+    const res = await fetchWithTimeout(
+      `${API_BASE}/visual-lab/sessions/${sessionId}/videos`,
+      {
+        method: 'POST',
+        body: formData,
+      },
+      UPLOAD_TIMEOUT_MS
+    );
     if (onProgress) onProgress(95);
     const text = await res.text();
     const body = text ? JSON.parse(text) : null;

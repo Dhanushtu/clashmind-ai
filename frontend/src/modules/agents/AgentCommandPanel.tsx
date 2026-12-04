@@ -47,10 +47,11 @@ export function AgentCommandPanel({
         {layout === 'strip' ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {visibleAgents.map((ag) => (
-              <div
+              <button
                 key={ag.profile.id}
+                type="button"
                 onClick={() => setSelectedAgent(ag)}
-                className="flex cursor-pointer items-center gap-3 rounded-xl border border-amber-500/30 bg-black/35 p-3 transition hover:border-amber-400/70"
+                className="flex cursor-pointer items-center gap-3 rounded-xl border border-amber-500/30 bg-black/35 p-3 text-left transition hover:border-amber-400/70"
               >
                 <AgentPortrait profile={ag.profile} status={ag.status} size="sm" />
                 <div className="min-w-0 flex-1">
@@ -61,7 +62,7 @@ export function AgentCommandPanel({
                     <AgentStatusIndicator status={ag.status} compact />
                   </div>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         ) : agentIds ? (

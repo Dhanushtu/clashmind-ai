@@ -8,6 +8,9 @@ from sqlalchemy.orm import Session
 def test_health_endpoint_reports_sqlite_connected(api_client: TestClient) -> None:
     resp = api_client.get("/api/v1/health")
     assert resp.status_code == 200
+    assert resp.headers.get("X-Content-Type-Options") == "nosniff"
+    assert resp.headers.get("X-Frame-Options") == "DENY"
+    assert resp.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
     body = resp.json()
     assert body["status"] == "healthy"
     assert body["database_connected"] is True

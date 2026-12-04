@@ -2,16 +2,18 @@ import {
   BookOpen,
   CalendarDays,
   Crown,
+  Download,
   Hammer,
   Play,
   ShieldCheck,
   Wrench,
 } from 'lucide-react';
-import { useState } from 'react';
-import { GoldButton } from '../../components/game/GameButton';
+import { useState, type KeyboardEvent } from 'react';
+import { GameButton, GoldButton } from '../../components/game/GameButton';
 import { GamePanel, ParchmentPanel, StonePanel } from '../../components/game/GamePanels';
 import { GameNotification } from '../../components/game/GameWidgets';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { downloadTextFile, serializeUpgradePlanToCsv } from '../../utils/exportUtils';
 import { AgentPortrait } from '../agents/AgentPortrait';
 import { useAgentRuntimeStates } from '../agents/useAgentRuntimeStates';
 import { ChiefCommandPanel } from './ChiefCommandPanel';
@@ -109,8 +111,12 @@ export function VillageProgressionView() {
           </div>
         </div>
 
-        {/* Sub-navigation tabs */}
-        <div className="mt-4 flex flex-wrap gap-2 border-t border-amber-500/20 pt-3">
+        {/* Sub-navigation tabs with WAI-ARIA keyboard support */}
+        <div
+          role="tablist"
+          aria-label="Village Progression Workspace Sections"
+          className="mt-4 flex flex-wrap gap-2 border-t border-amber-500/20 pt-3"
+        >
           {(
             [
               { id: 'overview', label: 'Command Overview & 7-Day Plan', icon: <CalendarDays className="h-3.5 w-3.5" /> },
@@ -119,21 +125,42 @@ export function VillageProgressionView() {
               { id: 'memory', label: 'Memory Agent (9 Categories)', icon: <BookOpen className="h-3.5 w-3.5" /> },
               { id: 'chief', label: 'Chief Reviewer & Pipeline', icon: <Crown className="h-3.5 w-3.5" /> },
             ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
-                activeTab === tab.id
-                  ? 'border-amber-400 bg-amber-500/20 text-amber-100 shadow-inner'
-                  : 'border-slate-600/50 bg-black/30 text-slate-300 hover:border-amber-500/40'
-              }`}
-            >
-              {tab.icon}
-              {tab.label}
-            </button>
-          ))}
+          ).map((tab, idx, allTabs) => {
+            const selected = activeTab === tab.id;
+            const handleTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
+              let nextIdx = idx;
+              if (e.key === 'ArrowRight') nextIdx = (idx + 1) % allTabs.length;
+              else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + allTabs.length) % allTabs.length;
+              else if (e.key === 'Home') nextIdx = 0;
+              else if (e.key === 'End') nextIdx = allTabs.length - 1;
+              else return;
+              e.preventDefault();
+              const nextTab = allTabs[nextIdx];
+              setActiveTab(nextTab.id);
+              document.getElementById(`m3-tab-${nextTab.id}`)?.focus();
+            };
+            return (
+              <button
+                key={tab.id}
+                id={`m3-tab-${tab.id}`}
+                role="tab"
+                type="button"
+                aria-selected={selected}
+                aria-controls="m3-active-tabpanel"
+                tabIndex={selected ? 0 : -1}
+                onKeyDown={handleTabKeyDown}
+                onClick={() => setActiveTab(tab.id)}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                  selected
+                    ? 'border-amber-400 bg-amber-500/20 text-amber-100 shadow-inner'
+                    : 'border-slate-600/50 bg-black/30 text-slate-300 hover:border-amber-500/40'
+                }`}
+              >
+                {tab.icon}
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
       </GamePanel>
 
@@ -167,7 +194,7 @@ export function VillageProgressionView() {
           <VillageSetupPanel profile={null} />
         )
       ) : (
-        <>
+        <div id="m3-active-tabpanel" role="tabpanel" aria-labelledby={`m3-tab-${activeTab}`}>
           {activeTab === 'overview' && workspace && (
             <div className="space-y-6">
               {/* Chief Verdict Summary Card */}
@@ -217,6 +244,40 @@ export function VillageProgressionView() {
                     : 'Run Economy Planner or Full Orchestration to materialize Day 1–7 builder and Lab roadmap.'
                 }
                 badge={<ShieldCheck className="h-4 w-4 text-[#6d4b23]" />}
+                headerRight={
+                  plan && workspace ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      <GameButton
+                        size="xs"
+                        tone="stone"
+                        icon={<Download className="h-3 w-3" />}
+                        onClick={() =>
+                          downloadTextFile(
+                            serializeUpgradePlanToCsv(profile, plan, workspace.upgrade_items),
+                            `clashmind-upgrade-plan-th${profile.town_hall}.csv`,
+                            'text/csv'
+                          )
+                        }
+                      >
+                        Export CSV
+                      </GameButton>
+                      <GameButton
+                        size="xs"
+                        tone="stone"
+                        icon={<Download className="h-3 w-3" />}
+                        onClick={() =>
+                          downloadTextFile(
+                            JSON.stringify({ profile, plan, upgrades: workspace.upgrade_items }, null, 2),
+                            `clashmind-upgrade-plan-th${profile.town_hall}.json`,
+                            'application/json'
+                          )
+                        }
+                      >
+                        Export JSON
+                      </GameButton>
+                    </div>
+                  ) : undefined
+                }
               >
                 {!plan ? (
                   <p className="text-xs text-[#5d4021]">
@@ -282,7 +343,7 @@ export function VillageProgressionView() {
               onSelectVisualSessionId={setSelectedVisualSessionId}
             />
           )}
-        </>
+        </div>
       )}
     </div>
   );

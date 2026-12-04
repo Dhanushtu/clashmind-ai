@@ -221,6 +221,7 @@ export function CommandShell({ children }: { children: ReactNode }) {
             <button
               key={item.id}
               type="button"
+              aria-current={active ? 'page' : undefined}
               onClick={() => {
                 setActiveScreen(item.id);
                 setMobileMenuOpen(false);
@@ -314,18 +315,32 @@ export function CommandShell({ children }: { children: ReactNode }) {
     </div>
   );
 
+  const currentScreenTitle = ALL_NAV_ITEMS.find((i) => i.id === activeScreen)?.label ?? 'War Command Center';
+  const liveStatusText = isLoading
+    ? `Loading ${currentScreenTitle} workspace data.`
+    : `${currentScreenTitle}${activeWar ? ` for ${activeWar.name}` : ''}.`;
+
   return (
     <div className="min-h-screen text-amber-50 lg:flex">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:border-2 focus:border-amber-300 focus:bg-[#09130d] focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-amber-100"
+      >
+        Skip to main content
+      </a>
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {liveStatusText}
+      </div>
       {/* Desktop Citadel Sidebar */}
-      <aside className="hidden w-72 shrink-0 border-r-2 border-[#6a4822] lg:block">
+      <aside aria-label="Primary Sidebar Navigation" className="hidden w-72 shrink-0 border-r-2 border-[#6a4822] lg:block">
         {sidebarContent}
       </aside>
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="fixed inset-0 bg-black/75" onClick={() => setMobileMenuOpen(false)} />
-          <aside className="relative z-10 w-72 border-r-2 border-[#6a4822]">
+        <div id="mobile-nav-drawer" className="fixed inset-0 z-50 flex lg:hidden">
+          <div className="fixed inset-0 bg-black/75" aria-hidden="true" onClick={() => setMobileMenuOpen(false)} />
+          <aside aria-label="Mobile Navigation" className="relative z-10 w-72 border-r-2 border-[#6a4822]">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
@@ -348,6 +363,8 @@ export function CommandShell({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Open navigation menu"
+                aria-expanded={mobileMenuOpen}
+                aria-controls="mobile-nav-drawer"
                 className="rounded-lg border-2 border-amber-500/40 bg-black/35 p-2 text-amber-200 lg:hidden"
               >
                 <Menu className="h-4 w-4" />
@@ -416,7 +433,7 @@ export function CommandShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="tactical-grid-bg flex-1 p-4 sm:p-6">
+        <main id="main-content" tabIndex={-1} className="tactical-grid-bg flex-1 p-4 focus:outline-none sm:p-6">
           <div className="mx-auto max-w-7xl space-y-6">
             <ErrorBanner message={errorMessage} onDismiss={clearError} />
             {children}

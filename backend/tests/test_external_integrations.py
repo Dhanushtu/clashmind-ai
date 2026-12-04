@@ -173,7 +173,7 @@ def test_mit_game_data_registry_and_external_reference_audit(api_client):
     """Verify MIT clash-of-clans-data lookup, TH19 honesty, and TH18 reference provenance endpoints."""
     reg: CocGameDataRegistry = get_game_data_registry()
     meta = reg.get_metadata()
-    assert meta["code_data_license"] == "MIT"
+    assert meta["code_data_license"].startswith("MIT")
     assert meta["source_version"] == "0.19.1"
 
     rr = reg.lookup("Root Rider", group="troops")

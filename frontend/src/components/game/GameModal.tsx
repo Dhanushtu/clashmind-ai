@@ -35,11 +35,15 @@ export function GameModal({
       aria-modal="true"
       aria-label={title}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
-      onClick={onClose}
     >
+      <button
+        type="button"
+        aria-label="Close modal backdrop"
+        onClick={onClose}
+        className="fixed inset-0 cursor-default bg-transparent"
+      />
       <div
-        onClick={(e) => e.stopPropagation()}
-        className={`max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border-2 bg-gradient-to-b from-[#172b1f] via-[#0e1c14] to-[#0b130f] shadow-[0_20px_60px_rgba(0,0,0,0.75)] ${accentClass}`}
+        className={`relative z-10 max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border-2 bg-gradient-to-b from-[#172b1f] via-[#0e1c14] to-[#0b130f] shadow-[0_20px_60px_rgba(0,0,0,0.75)] ${accentClass}`}
       >
         <div className="game-wood-bar flex items-center justify-between gap-3 border-b-2 px-5 py-3.5">
           <div>

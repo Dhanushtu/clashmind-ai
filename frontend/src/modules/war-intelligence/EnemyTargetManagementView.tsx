@@ -1,5 +1,5 @@
 import { Crosshair, Minus, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useWarRoom } from '../../app/WarRoomContext';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 
@@ -18,12 +18,13 @@ export function EnemyTargetManagementView() {
   const [destructionPct, setDestructionPct] = useState(0);
   const [baseNotes, setBaseNotes] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
+  const targetSyncKey = `${activeWarId ?? 'none'}-${nextAvailablePos}`;
+  const [prevTargetSyncKey, setPrevTargetSyncKey] = useState(targetSyncKey);
 
-  useEffect(() => {
-    setMapPosition(
-      targets.length > 0 ? Math.min(50, Math.max(...targets.map((t) => t.map_position)) + 1) : 1
-    );
-  }, [activeWarId, targets]);
+  if (targetSyncKey !== prevTargetSyncKey) {
+    setPrevTargetSyncKey(targetSyncKey);
+    setMapPosition(nextAvailablePos);
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();

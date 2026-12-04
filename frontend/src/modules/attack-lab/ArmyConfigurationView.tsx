@@ -101,28 +101,11 @@ export function ArmyConfigurationView() {
   const [ccTroops, setCcTroops] = useState<TroopItemInput[]>([]);
   const [notes, setNotes] = useState('');
   const [savedBanner, setSavedBanner] = useState(false);
+  const cfgSyncKey = `${activeSessionId ?? 'none'}-${sessionDetail?.army_config?.updated_at ?? 'none'}`;
+  const [prevCfgSyncKey, setPrevCfgSyncKey] = useState(cfgSyncKey);
 
-  useEffect(() => {
-    const thNum = Number(playerTh);
-    if (!Number.isFinite(thNum) || thNum < 1 || thNum > 19) {
-      setThLimits(null);
-      return;
-    }
-    let cancelled = false;
-    gameDataApi
-      .getTownHallLimits(thNum)
-      .then((res) => {
-        if (!cancelled) setThLimits(res);
-      })
-      .catch(() => {
-        if (!cancelled) setThLimits(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [playerTh]);
-
-  useEffect(() => {
+  if (cfgSyncKey !== prevCfgSyncKey) {
+    setPrevCfgSyncKey(cfgSyncKey);
     setSavedBanner(false);
     const cfg = sessionDetail?.army_config;
     if (cfg) {
@@ -152,7 +135,31 @@ export function ArmyConfigurationView() {
       setCcTroops([]);
       setNotes('');
     }
-  }, [activeSessionId, sessionDetail?.army_config]);
+  }
+
+  useEffect(() => {
+    const thNum = Number(playerTh);
+    let cancelled = false;
+    if (!Number.isFinite(thNum) || thNum < 1 || thNum > 19) {
+      void Promise.resolve().then(() => {
+        if (!cancelled) setThLimits(null);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+    gameDataApi
+      .getTownHallLimits(thNum)
+      .then((res) => {
+        if (!cancelled) setThLimits(res);
+      })
+      .catch(() => {
+        if (!cancelled) setThLimits(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [playerTh]);
 
   const liveTroopHousing = troops.reduce(
     (sum, t) => sum + (TROOP_HOUSING_WEIGHTS[t.name.trim().toLowerCase()] ?? 0) * (Number(t.quantity) || 0),

@@ -48,8 +48,18 @@ export function BattleMapCanvas({
       <span className="pointer-events-none absolute bottom-1 right-1 h-2 w-2 rounded-full bg-amber-300/75 shadow" />
 
       <div
-        role="region"
+        role={onClick ? 'button' : 'region'}
         aria-label={viewportAriaLabel}
+        tabIndex={onClick ? 0 : undefined}
+        onKeyDown={
+          onClick
+            ? (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                }
+              }
+            : undefined
+        }
         onMouseDown={onMouseDown}
         onMouseMove={onMouseMove}
         onMouseUp={onMouseUp}

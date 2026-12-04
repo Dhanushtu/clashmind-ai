@@ -134,15 +134,15 @@ def test_coc_api_client_mock_responses_and_errors():
         no_tok.fetch_current_war("#2PP")
 
     def _handler(request: httpx.Request) -> httpx.Response:
-        path = request.url.path
+        raw_path = request.url.raw_path.decode("ascii")
         assert request.headers["authorization"] == "Bearer test_tok_123"
-        if path.endswith("/%232PP/currentwar"):
+        if raw_path.endswith("/%232PP/currentwar"):
             return httpx.Response(200, json=_mock_war_payload())
-        if path.endswith("/%232PP/members"):
+        if raw_path.endswith("/%232PP/members"):
             return httpx.Response(200, json={"items": [{"tag": "#P1", "expLevel": 240, "townHallLevel": 16}]})
-        if path.endswith("/%23PRIV/currentwar"):
+        if raw_path.endswith("/%23PRIV/currentwar"):
             return httpx.Response(403, json={"reason": "accessDenied.invalidIp"})
-        if path.endswith("/%23RATE/currentwar"):
+        if raw_path.endswith("/%23RATE/currentwar"):
             return httpx.Response(429, json={"reason": "throttled"})
         return httpx.Response(404, json={"reason": "notFound"})
 
@@ -293,7 +293,7 @@ def test_war_predictor_dedup_insufficient_data_training_and_anti_leakage(tmp_pat
             "/api/v1/village-progression/chief-review",
             json={"profile_id": prof["id"], "war_id": war["id"]},
         )
-        assert chief.status_code == 200
+        assert chief.status_code == 201
         c_inputs = chief.json()["cross_module_inputs"]
         assert "signal_separation" in c_inputs
         sep = c_inputs["signal_separation"]

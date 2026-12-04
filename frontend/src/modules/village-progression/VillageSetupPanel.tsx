@@ -1,5 +1,5 @@
 import { AlertTriangle, CheckCircle2, Hammer, Plus, Shield, Trash2 } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useWarRoom } from '../../app/WarRoomContext';
 import { GameButton, GoldButton } from '../../components/game/GameButton';
 import { GamePanel, ParchmentPanel, StonePanel } from '../../components/game/GamePanels';
@@ -83,42 +83,45 @@ export function VillageSetupPanel({ profile }: { profile: VillageProfile | null 
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [mode, setMode] = useState<'edit' | 'create'>(profile ? 'edit' : 'create');
+  const setupSyncKey = `${profile?.id ?? 'none'}-${profile?.updated_at ?? 'none'}-${activeWar?.id ?? 'none'}`;
+  const [prevSetupSyncKey, setPrevSetupSyncKey] = useState(setupSyncKey);
 
-  useEffect(() => {
+  if (setupSyncKey !== prevSetupSyncKey) {
+    setPrevSetupSyncKey(setupSyncKey);
     if (!profile) {
       setMode('create');
       setLinkedWarId(activeWar ? String(activeWar.id) : '');
-      return;
+    } else {
+      setMode('edit');
+      setPlayerName(profile.player_name);
+      setProfileLabel(profile.profile_label ?? '');
+      setLinkedWarId(profile.war_id ? String(profile.war_id) : '');
+      setLinkedPlayerId(profile.player_id ? String(profile.player_id) : '');
+      setTownHall(profile.town_hall);
+      setBuildersTotal(profile.builders_total);
+      setLabLevel(profile.lab_level !== null ? String(profile.lab_level) : '');
+      setResearchName(profile.current_research?.name ?? '');
+      setResearchHours(
+        profile.current_research?.remaining_hours !== null &&
+          profile.current_research?.remaining_hours !== undefined
+          ? String(profile.current_research.remaining_hours)
+          : ''
+      );
+      setGold(profile.gold !== null ? String(profile.gold) : '');
+      setElixir(profile.elixir !== null ? String(profile.elixir) : '');
+      setDarkElixir(profile.dark_elixir !== null ? String(profile.dark_elixir) : '');
+      setGems(profile.gems !== null ? String(profile.gems) : '');
+      setPreferredArmy(profile.preferred_army ?? '');
+      setProgressionGoal(profile.progression_goal);
+      setHeroText(formatKvText(profile.hero_levels));
+      setTroopText(formatKvText(profile.troop_levels));
+      setSpellText(formatKvText(profile.spell_levels));
+      setSiegeText(formatKvText(profile.siege_levels));
+      setBuildingText(formatKvText(profile.building_levels));
+      setMagicItemsText(formatKvText(profile.magic_items));
+      setBuilderSlots(profile.builder_assignments ?? []);
     }
-    setMode('edit');
-    setPlayerName(profile.player_name);
-    setProfileLabel(profile.profile_label ?? '');
-    setLinkedWarId(profile.war_id ? String(profile.war_id) : '');
-    setLinkedPlayerId(profile.player_id ? String(profile.player_id) : '');
-    setTownHall(profile.town_hall);
-    setBuildersTotal(profile.builders_total);
-    setLabLevel(profile.lab_level !== null ? String(profile.lab_level) : '');
-    setResearchName(profile.current_research?.name ?? '');
-    setResearchHours(
-      profile.current_research?.remaining_hours !== null &&
-        profile.current_research?.remaining_hours !== undefined
-        ? String(profile.current_research.remaining_hours)
-        : ''
-    );
-    setGold(profile.gold !== null ? String(profile.gold) : '');
-    setElixir(profile.elixir !== null ? String(profile.elixir) : '');
-    setDarkElixir(profile.dark_elixir !== null ? String(profile.dark_elixir) : '');
-    setGems(profile.gems !== null ? String(profile.gems) : '');
-    setPreferredArmy(profile.preferred_army ?? '');
-    setProgressionGoal(profile.progression_goal);
-    setHeroText(formatKvText(profile.hero_levels));
-    setTroopText(formatKvText(profile.troop_levels));
-    setSpellText(formatKvText(profile.spell_levels));
-    setSiegeText(formatKvText(profile.siege_levels));
-    setBuildingText(formatKvText(profile.building_levels));
-    setMagicItemsText(formatKvText(profile.magic_items));
-    setBuilderSlots(profile.builder_assignments ?? []);
-  }, [profile, activeWar]);
+  }
 
   function startNewProfileDraft() {
     setMode('create');
@@ -498,8 +501,9 @@ export function VillageSetupPanel({ profile }: { profile: VillageProfile | null 
           <StonePanel title="Current Busy Builders" subtitle="Assign active timers per slot so Economy Agent schedules non-overlapping queues.">
             <div className="flex flex-wrap items-end gap-2">
               <div>
-                <label className="mb-1 block font-mono text-[10px] text-amber-200">Slot</label>
+                <label htmlFor="m3-slot-num" className="mb-1 block font-mono text-[10px] text-amber-200">Slot</label>
                 <input
+                  id="m3-slot-num"
                   type="number"
                   min={1}
                   max={buildersTotal}
@@ -509,8 +513,9 @@ export function VillageSetupPanel({ profile }: { profile: VillageProfile | null 
                 />
               </div>
               <div className="min-w-[180px] flex-1">
-                <label className="mb-1 block font-mono text-[10px] text-amber-200">Current Building / Hero</label>
+                <label htmlFor="m3-slot-task" className="mb-1 block font-mono text-[10px] text-amber-200">Current Building / Hero</label>
                 <input
+                  id="m3-slot-task"
                   type="text"
                   value={newSlotTask}
                   onChange={(e) => setNewSlotTask(e.target.value)}
@@ -519,8 +524,9 @@ export function VillageSetupPanel({ profile }: { profile: VillageProfile | null 
                 />
               </div>
               <div>
-                <label className="mb-1 block font-mono text-[10px] text-amber-200">Category</label>
+                <label htmlFor="m3-slot-cat" className="mb-1 block font-mono text-[10px] text-amber-200">Category</label>
                 <select
+                  id="m3-slot-cat"
                   value={newSlotCat}
                   onChange={(e) => setNewSlotCat(e.target.value as UpgradeCategory)}
                   className="rounded border border-amber-500/35 bg-[#121a14] px-2 py-1.5 text-xs text-amber-100"
@@ -532,8 +538,9 @@ export function VillageSetupPanel({ profile }: { profile: VillageProfile | null 
                 </select>
               </div>
               <div>
-                <label className="mb-1 block font-mono text-[10px] text-amber-200">Hours Left</label>
+                <label htmlFor="m3-slot-hrs" className="mb-1 block font-mono text-[10px] text-amber-200">Hours Left</label>
                 <input
+                  id="m3-slot-hrs"
                   type="number"
                   min={0}
                   step="0.5"
@@ -579,8 +586,9 @@ export function VillageSetupPanel({ profile }: { profile: VillageProfile | null 
           >
             <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
               <div>
-                <label className="mb-1 block font-mono text-[11px] font-bold text-[#422a11]">Heroes (Name: Level)</label>
+                <label htmlFor="m3-inv-heroes" className="mb-1 block font-mono text-[11px] font-bold text-[#422a11]">Heroes (Name: Level)</label>
                 <textarea
+                  id="m3-inv-heroes"
                   rows={4}
                   value={heroText}
                   onChange={(e) => setHeroText(e.target.value)}
@@ -589,8 +597,9 @@ export function VillageSetupPanel({ profile }: { profile: VillageProfile | null 
                 />
               </div>
               <div>
-                <label className="mb-1 block font-mono text-[11px] font-bold text-[#422a11]">Troops (Name: Level)</label>
+                <label htmlFor="m3-inv-troops" className="mb-1 block font-mono text-[11px] font-bold text-[#422a11]">Troops (Name: Level)</label>
                 <textarea
+                  id="m3-inv-troops"
                   rows={4}
                   value={troopText}
                   onChange={(e) => setTroopText(e.target.value)}
@@ -599,8 +608,9 @@ export function VillageSetupPanel({ profile }: { profile: VillageProfile | null 
                 />
               </div>
               <div>
-                <label className="mb-1 block font-mono text-[11px] font-bold text-[#422a11]">Spells (Name: Level)</label>
+                <label htmlFor="m3-inv-spells" className="mb-1 block font-mono text-[11px] font-bold text-[#422a11]">Spells (Name: Level)</label>
                 <textarea
+                  id="m3-inv-spells"
                   rows={4}
                   value={spellText}
                   onChange={(e) => setSpellText(e.target.value)}
@@ -609,8 +619,9 @@ export function VillageSetupPanel({ profile }: { profile: VillageProfile | null 
                 />
               </div>
               <div>
-                <label className="mb-1 block font-mono text-[11px] font-bold text-[#422a11]">Siege Machines (Name: Level)</label>
+                <label htmlFor="m3-inv-sieges" className="mb-1 block font-mono text-[11px] font-bold text-[#422a11]">Siege Machines (Name: Level)</label>
                 <textarea
+                  id="m3-inv-sieges"
                   rows={3}
                   value={siegeText}
                   onChange={(e) => setSiegeText(e.target.value)}
@@ -619,8 +630,9 @@ export function VillageSetupPanel({ profile }: { profile: VillageProfile | null 
                 />
               </div>
               <div>
-                <label className="mb-1 block font-mono text-[11px] font-bold text-[#422a11]">Key Buildings (Name: Level)</label>
+                <label htmlFor="m3-inv-buildings" className="mb-1 block font-mono text-[11px] font-bold text-[#422a11]">Key Buildings (Name: Level)</label>
                 <textarea
+                  id="m3-inv-buildings"
                   rows={3}
                   value={buildingText}
                   onChange={(e) => setBuildingText(e.target.value)}
@@ -629,8 +641,9 @@ export function VillageSetupPanel({ profile }: { profile: VillageProfile | null 
                 />
               </div>
               <div>
-                <label className="mb-1 block font-mono text-[11px] font-bold text-[#422a11]">Owned Magic Items (Name: Count)</label>
+                <label htmlFor="m3-inv-magic" className="mb-1 block font-mono text-[11px] font-bold text-[#422a11]">Owned Magic Items (Name: Count)</label>
                 <textarea
+                  id="m3-inv-magic"
                   rows={3}
                   value={magicItemsText}
                   onChange={(e) => setMagicItemsText(e.target.value)}

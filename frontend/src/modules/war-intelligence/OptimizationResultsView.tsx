@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useWarRoom } from '../../app/WarRoomContext';
 import { StatusBadge, solverStatusTone } from '../../components/ui/StatusBadge';
 import {
@@ -44,15 +44,6 @@ export function OptimizationResultsView() {
         : null;
 
   const [selectedPairKey, setSelectedPairKey] = useState<string>('');
-
-  useEffect(() => {
-    if (activeData && activeData.assignments.length > 0) {
-      const first = activeData.assignments[0];
-      setSelectedPairKey(`${first.player_id}-${first.enemy_target_id}`);
-    } else {
-      setSelectedPairKey('');
-    }
-  }, [activeData?.runId, activeData?.assignments.length]);
 
   const selectedAssignment =
     activeData?.assignments.find(

@@ -143,7 +143,13 @@ export function WarRoomProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    void refreshAll();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void refreshAll();
+    });
+    return () => {
+      active = false;
+    };
     // Initial hydration only; manual refresh or mutations handle updates cleanly.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

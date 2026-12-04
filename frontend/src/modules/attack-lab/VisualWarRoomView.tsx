@@ -12,6 +12,7 @@ import {
 import { useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { useWarRoom } from '../../app/WarRoomContext';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { compressImageForUpload } from '../../utils/imageCompression';
 import { useVisualLab } from './VisualLabContext';
 import { VisualLabHeader } from './VisualLabHeader';
 
@@ -70,7 +71,7 @@ export function VisualWarRoomView() {
       setLocalError('Screenshot exceeds 12 MB upload limit.');
       return;
     }
-    void uploadScreenshot(file);
+    void compressImageForUpload(file).then((optimized) => uploadScreenshot(optimized));
   }
 
   function validateAndUploadVideo(file: File) {
@@ -409,8 +410,9 @@ export function VisualWarRoomView() {
                   </div>
                   <div className="flex flex-wrap items-end gap-3">
                     <div>
-                      <label className="mb-1 block text-[11px] text-slate-400">Sample FPS</label>
+                      <label htmlFor="vis-sample-fps" className="mb-1 block text-[11px] text-slate-400">Sample FPS</label>
                       <input
+                        id="vis-sample-fps"
                         type="number"
                         step="0.5"
                         min="0.5"
@@ -421,8 +423,9 @@ export function VisualWarRoomView() {
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-[11px] text-slate-400">Max Frames</label>
+                      <label htmlFor="vis-max-frames" className="mb-1 block text-[11px] text-slate-400">Max Frames</label>
                       <input
+                        id="vis-max-frames"
                         type="number"
                         min="1"
                         max="24"

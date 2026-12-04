@@ -38,10 +38,10 @@ describe('Module 1 War Attack Predictor UI', () => {
       if (url.includes('/api/v1/players')) return jsonRes(SYNTHETIC_PLAYERS);
       if (url.includes('/api/v1/targets')) return jsonRes(SYNTHETIC_TARGETS);
       if (url.includes('/api/v1/assessments')) return jsonRes(SYNTHETIC_ASSESSMENTS);
-      if (url.includes('/api/v1/intelligence/war')) return jsonRes(SYNTHETIC_INTEL_REPORT);
+      if (url.includes('/api/v1/intelligence/report')) return jsonRes(SYNTHETIC_INTEL_REPORT);
+      if (url.includes('/api/v1/intelligence/modules')) return jsonRes(SYNTHETIC_MODULES);
       if (url.includes('/api/v1/optimizer/history')) return jsonRes([SYNTHETIC_HISTORY_ITEM]);
-      if (url.includes('/api/v1/optimizer/evaluate/war')) return jsonRes(SYNTHETIC_REAL_WAR_EVALUATION_TIED);
-      if (url.endsWith('/api/v1/modules')) return jsonRes(SYNTHETIC_MODULES);
+      if (url.includes('/api/v1/optimizer/evaluation')) return jsonRes(SYNTHETIC_REAL_WAR_EVALUATION_TIED);
       if (url.endsWith('/api/v1/visual-lab/capabilities')) {
         return jsonRes({
           detector_mode: 'human_assisted_cv_pipeline',

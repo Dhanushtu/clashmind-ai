@@ -110,7 +110,8 @@ class DeployZoneSegmentationAdapter:
         for cnt in sorted(contours, key=cv2.contourArea, reverse=True)[:8]:
             if cv2.contourArea(cnt) < 25:
                 continue
-            pts = [[round(float(p[0][0]) / target_w, 4), round(float(p[0][1]) / target_h, 4)] for p in cnt[::3]]
+            step = max(1, len(cnt) // 40)
+            pts = [[round(float(p[0][0]) / target_w, 4), round(float(p[0][1]) / target_h, 4)] for p in cnt[::step]]
             if len(pts) >= 3:
                 polygons.append(pts)
 

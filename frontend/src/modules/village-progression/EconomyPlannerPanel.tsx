@@ -1,5 +1,6 @@
 import {
   Coins,
+  Download,
   FlaskConical,
   Gem,
   Hammer,
@@ -17,6 +18,7 @@ import {
   UpgradeQueueCard,
 } from '../../components/game/GameWidgets';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { downloadTextFile, serializeUpgradePlanToCsv } from '../../utils/exportUtils';
 import type {
   ProgressionPlanSnapshot,
   ResourceType,
@@ -410,6 +412,38 @@ export function EconomyPlannerPanel({
               <StatusBadge tone={plan.is_provisional ? 'amber' : 'green'}>
                 {plan.is_provisional ? 'PROVISIONAL TIMINGS' : 'VERIFIED TIMINGS'}
               </StatusBadge>
+            }
+            headerRight={
+              <div className="flex flex-wrap gap-1.5">
+                <GameButton
+                  size="xs"
+                  tone="stone"
+                  icon={<Download className="h-3 w-3" />}
+                  onClick={() =>
+                    downloadTextFile(
+                      serializeUpgradePlanToCsv(profile, plan, upgrades),
+                      `clashmind-economy-schedule-th${profile.town_hall}.csv`,
+                      'text/csv'
+                    )
+                  }
+                >
+                  Export Plan CSV
+                </GameButton>
+                <GameButton
+                  size="xs"
+                  tone="stone"
+                  icon={<Download className="h-3 w-3" />}
+                  onClick={() =>
+                    downloadTextFile(
+                      JSON.stringify({ profile, plan, upgrades }, null, 2),
+                      `clashmind-economy-schedule-th${profile.town_hall}.json`,
+                      'application/json'
+                    )
+                  }
+                >
+                  Export Plan JSON
+                </GameButton>
+              </div>
             }
           >
             <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">

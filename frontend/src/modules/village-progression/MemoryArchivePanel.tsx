@@ -185,8 +185,9 @@ export function MemoryArchivePanel({
         <form onSubmit={(e) => void handleCreate(e)} className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
-              <label className="mb-1 block font-mono text-[11px] text-amber-200">Category</label>
+              <label htmlFor="mem-cat-select" className="mb-1 block font-mono text-[11px] text-amber-200">Category</label>
               <select
+                id="mem-cat-select"
                 value={newCat}
                 onChange={(e) => setNewCat(e.target.value as MemoryCategory)}
                 className="w-full rounded-lg border border-amber-500/35 bg-[#121a14] px-3 py-2 text-xs text-amber-50"
@@ -199,8 +200,9 @@ export function MemoryArchivePanel({
               </select>
             </div>
             <div>
-              <label className="mb-1 block font-mono text-[11px] text-amber-200">Verification Tag</label>
+              <label htmlFor="mem-status-select" className="mb-1 block font-mono text-[11px] text-amber-200">Verification Tag</label>
               <select
+                id="mem-status-select"
                 value={newStatus}
                 onChange={(e) => setNewStatus(e.target.value as MemoryVerificationStatus)}
                 className="w-full rounded-lg border border-amber-500/35 bg-[#121a14] px-3 py-2 text-xs text-amber-50"
@@ -213,8 +215,9 @@ export function MemoryArchivePanel({
             </div>
             {newCat === 'USER_CONFIRMED_OUTCOMES' && (
               <div>
-                <label className="mb-1 block font-mono text-[11px] text-amber-200">Observed War Stars</label>
+                <label htmlFor="mem-stars-input" className="mb-1 block font-mono text-[11px] text-amber-200">Observed War Stars</label>
                 <input
+                  id="mem-stars-input"
                   type="number"
                   min={0}
                   max={3}

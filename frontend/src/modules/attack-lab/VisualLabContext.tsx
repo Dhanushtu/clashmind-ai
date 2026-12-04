@@ -162,7 +162,9 @@ export function VisualLabProvider({ children }: { children: ReactNode }) {
   const [isLabBusy, setIsLabBusy] = useState(false);
   const [labError, setLabError] = useState<string | null>(null);
   const activeSessionIdRef = useRef<number | null>(null);
-  activeSessionIdRef.current = activeSessionId;
+  useEffect(() => {
+    activeSessionIdRef.current = activeSessionId;
+  }, [activeSessionId]);
 
   const loadSession = useCallback(async (sessionId: number) => {
     setIsLabLoading(true);
@@ -216,9 +218,14 @@ export function VisualLabProvider({ children }: { children: ReactNode }) {
   }, [activeWarId]);
 
   useEffect(() => {
-    if (MODULE_2_SCREENS.has(activeScreen)) {
-      void refreshSessions();
-    }
+    if (!MODULE_2_SCREENS.has(activeScreen)) return;
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void refreshSessions();
+    });
+    return () => {
+      active = false;
+    };
   }, [activeScreen, activeWarId, refreshSessions]);
 
   const withBusy = useCallback(

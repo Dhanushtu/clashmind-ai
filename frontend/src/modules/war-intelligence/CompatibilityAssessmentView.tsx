@@ -1,5 +1,5 @@
 import { AlertTriangle, CheckCircle2, Info, Save, Trash2 } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useWarRoom } from '../../app/WarRoomContext';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 
@@ -9,6 +9,19 @@ export function CompatibilityAssessmentView() {
 
   const [selectedPlayerId, setSelectedPlayerId] = useState<number>(players[0]?.id ?? 0);
   const [selectedTargetId, setSelectedTargetId] = useState<number>(targets[0]?.id ?? 0);
+  const effectivePlayerId =
+    players.length === 0
+      ? 0
+      : players.some((p) => p.id === selectedPlayerId)
+        ? selectedPlayerId
+        : players[0].id;
+  const effectiveTargetId =
+    targets.length === 0
+      ? 0
+      : targets.some((t) => t.id === selectedTargetId)
+        ? selectedTargetId
+        : targets[0].id;
+
   const [utilityScore, setUtilityScore] = useState<string>('');
   const [isEligible, setIsEligible] = useState<boolean>(true);
   const [eligibilityReason, setEligibilityReason] = useState<string>('');
@@ -21,39 +34,29 @@ export function CompatibilityAssessmentView() {
     assessments.map((a) => [`${a.player_id}-${a.enemy_target_id}`, a])
   );
 
-  useEffect(() => {
-    if (players.length > 0 && !players.some((p) => p.id === selectedPlayerId)) {
-      setSelectedPlayerId(players[0].id);
-    } else if (players.length === 0 && selectedPlayerId !== 0) {
-      setSelectedPlayerId(0);
-    }
-  }, [players, selectedPlayerId]);
+  const existingPair = assessments.find(
+    (a) => a.player_id === effectivePlayerId && a.enemy_target_id === effectiveTargetId
+  );
+  const pairSyncKey = `${effectivePlayerId}-${effectiveTargetId}-${existingPair?.updated_at ?? 'none'}`;
+  const [prevPairSyncKey, setPrevPairSyncKey] = useState(pairSyncKey);
 
-  useEffect(() => {
-    if (targets.length > 0 && !targets.some((t) => t.id === selectedTargetId)) {
-      setSelectedTargetId(targets[0].id);
-    } else if (targets.length === 0 && selectedTargetId !== 0) {
-      setSelectedTargetId(0);
-    }
-  }, [targets, selectedTargetId]);
-
-  useEffect(() => {
-    const existing = assessments.find(
-      (a) => a.player_id === selectedPlayerId && a.enemy_target_id === selectedTargetId
-    );
-    if (existing) {
-      setUtilityScore(String(existing.utility_score));
-      setIsEligible(existing.is_eligible);
-      setEligibilityReason(existing.eligibility_reason ?? '');
-      setVerifiedBy(existing.verified_by ?? 'War Strategist');
-      setNotes(existing.notes ?? '');
+  if (pairSyncKey !== prevPairSyncKey) {
+    setPrevPairSyncKey(pairSyncKey);
+    setSelectedPlayerId(effectivePlayerId);
+    setSelectedTargetId(effectiveTargetId);
+    if (existingPair) {
+      setUtilityScore(String(existingPair.utility_score));
+      setIsEligible(existingPair.is_eligible);
+      setEligibilityReason(existingPair.eligibility_reason ?? '');
+      setVerifiedBy(existingPair.verified_by ?? 'War Strategist');
+      setNotes(existingPair.notes ?? '');
     } else {
       setUtilityScore('');
       setIsEligible(true);
       setEligibilityReason('');
       setNotes('');
     }
-  }, [selectedPlayerId, selectedTargetId, assessments]);
+  }
 
   function selectCell(playerId: number, targetId: number) {
     setSelectedPlayerId(playerId);

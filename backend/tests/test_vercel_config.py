@@ -43,6 +43,13 @@ def test_vercel_services_config_is_valid_and_ordered() -> None:
     assert rewrites[0] == {"source": "/api/(.*)", "destination": {"service": "backend"}}
     assert rewrites[-1] == {"source": "/(.*)", "destination": {"service": "frontend"}}
 
+    headers = config.get("headers", [])
+    assert headers and headers[0]["source"] == "/(.*)"
+    header_map = {h["key"]: h["value"] for h in headers[0]["headers"]}
+    assert header_map["X-Content-Type-Options"] == "nosniff"
+    assert header_map["X-Frame-Options"] == "DENY"
+    assert header_map["Referrer-Policy"] == "strict-origin-when-cross-origin"
+
 
 def test_settings_vercel_serverless_defaults_and_overrides(monkeypatch) -> None:
     for key in (

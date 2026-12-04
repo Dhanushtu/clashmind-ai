@@ -117,3 +117,15 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #526a58;
 }
+
+/* WCAG AA high-contrast keyboard focus indicator */
+:is(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid #f5b942;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-working-glow {
+    animation: none;
+  }
+}

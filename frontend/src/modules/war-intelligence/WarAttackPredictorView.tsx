@@ -60,7 +60,13 @@ export function WarAttackPredictorView() {
   }
 
   useEffect(() => {
-    void refreshStatus();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void refreshStatus();
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function handleIngestClan(e: FormEvent) {
@@ -164,7 +170,7 @@ export function WarAttackPredictorView() {
         headerRight={
           <GameButton
             size="sm"
-            tone="slate"
+            tone="stone"
             loading={loading}
             icon={<RefreshCw className="h-3.5 w-3.5" />}
             onClick={() => void refreshStatus()}
@@ -215,10 +221,11 @@ export function WarAttackPredictorView() {
               {(players.length > 0 || targets.length > 0) && (
                 <div className="grid gap-3 rounded-lg border border-slate-700/70 bg-black/30 p-3 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1 block font-mono text-[10px] text-amber-200">
+                    <label htmlFor="pred-prefill-att" className="mb-1 block font-mono text-[10px] text-amber-200">
                       Prefill from Active War Roster
                     </label>
                     <select
+                      id="pred-prefill-att"
                       aria-label="Prefill Attacker"
                       defaultValue=""
                       onChange={(e) => {
@@ -239,10 +246,11 @@ export function WarAttackPredictorView() {
                     </select>
                   </div>
                   <div>
-                    <label className="mb-1 block font-mono text-[10px] text-amber-200">
+                    <label htmlFor="pred-prefill-def" className="mb-1 block font-mono text-[10px] text-amber-200">
                       Prefill Enemy Target
                     </label>
                     <select
+                      id="pred-prefill-def"
                       aria-label="Prefill Defender"
                       defaultValue=""
                       onChange={(e) => {
@@ -351,6 +359,18 @@ export function WarAttackPredictorView() {
                   />
                 </div>
                 <div>
+                  <label htmlFor="pred-atk-order" className="mb-1 block text-slate-300">Attack Order #</label>
+                  <input
+                    id="pred-atk-order"
+                    type="number"
+                    min={1}
+                    max={200}
+                    value={attackOrder}
+                    onChange={(e) => setAttackOrder(Number(e.target.value))}
+                    className="w-full rounded border border-slate-700 bg-[#080d1a] px-2.5 py-1.5 font-mono text-slate-100"
+                  />
+                </div>
+                <div>
                   <label htmlFor="pred-prior-stars" className="mb-1 block text-slate-300">Prior Best Stars</label>
                   <input
                     id="pred-prior-stars"
@@ -380,7 +400,7 @@ export function WarAttackPredictorView() {
                 </GoldButton>
                 <GameButton
                   type="button"
-                  tone="slate"
+                  tone="stone"
                   loading={busy}
                   icon={<Activity className="h-3.5 w-3.5" />}
                   onClick={() => void handleCheckMode2()}

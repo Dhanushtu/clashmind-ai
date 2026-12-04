@@ -1,7 +1,8 @@
-import { Download, Map, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
+import { Download, Film, Map, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import { useState, type MouseEvent } from 'react';
 import { BattleMapCanvas } from '../../components/game/BattleMapCanvas';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { downloadTextFile, exportAnnotatedBlueprintWebm } from '../../utils/exportUtils';
 import { useVisualLab } from './VisualLabContext';
 import { VisualLabHeader } from './VisualLabHeader';
 import { VisualProvenanceBadge } from './VisualProvenanceBadge';
@@ -33,6 +34,8 @@ export function AttackBlueprintView() {
     deployZone: true,
   });
   const [selectedStageOrder, setSelectedStageOrder] = useState<number | null>(null);
+  const [webmNotice, setWebmNotice] = useState<string | null>(null);
+  const [exportingWebm, setExportingWebm] = useState(false);
   const [inspectedEvidence, setInspectedEvidence] = useState<{
     title: string;
     detail: string;
@@ -121,18 +124,34 @@ export function AttackBlueprintView() {
                   <button
                     type="button"
                     onClick={() => {
-                      const blob = new Blob([JSON.stringify(blueprint, null, 2)], { type: 'application/json' });
-                      const url = URL.createObjectURL(blob);
-                      const a = document.createElement('a');
-                      a.href = url;
-                      a.download = `clashmind-blueprint-s${blueprint.session_id}-v${blueprint.blueprint_version}.json`;
-                      a.click();
-                      URL.revokeObjectURL(url);
+                      downloadTextFile(
+                        JSON.stringify(blueprint, null, 2),
+                        `clashmind-blueprint-s${blueprint.session_id}-v${blueprint.blueprint_version}.json`,
+                        'application/json'
+                      );
                     }}
                     className="inline-flex items-center gap-1 rounded border border-amber-500/40 bg-amber-500/15 px-2.5 py-1.5 text-xs text-amber-100 hover:bg-amber-500/25"
                   >
                     <Download className="h-3.5 w-3.5" />
                     Export Blueprint JSON
+                  </button>
+                  <button
+                    type="button"
+                    disabled={exportingWebm}
+                    onClick={async () => {
+                      setExportingWebm(true);
+                      setWebmNotice(null);
+                      try {
+                        const res = await exportAnnotatedBlueprintWebm(blueprint, bgUrl);
+                        setWebmNotice(res.message);
+                      } finally {
+                        setExportingWebm(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 rounded border border-sky-500/40 bg-sky-500/15 px-2.5 py-1.5 text-xs text-sky-100 hover:bg-sky-500/25 disabled:opacity-50"
+                  >
+                    <Film className="h-3.5 w-3.5" />
+                    {exportingWebm ? 'Rendering WebM...' : 'Export Annotated (.webm)'}
                   </button>
                 </>
               )}
@@ -171,6 +190,12 @@ export function AttackBlueprintView() {
               </button>
             </div>
           </div>
+
+          {webmNotice && (
+            <div role="status" aria-live="polite" className="rounded-lg border border-sky-500/40 bg-sky-950/40 px-4 py-2 text-xs text-sky-100">
+              {webmNotice}
+            </div>
+          )}
 
           {blueprint && !blueprintMatchesSelected && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-xs text-amber-200">

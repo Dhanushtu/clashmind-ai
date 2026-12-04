@@ -269,7 +269,7 @@ export function WarCommandCenterView() {
             subtitle="Deterministic non-LLM data verification scroll"
             headerRight={
               <span className="font-mono text-xs font-bold text-[#61421e]">
-                {intelligenceReport?.missing_information_flags.length ?? 0} flagged gap(s)
+                {intelligenceReport?.missing_information_flags?.length ?? 0} flagged gap(s)
               </span>
             }
           >
@@ -277,7 +277,7 @@ export function WarCommandCenterView() {
               <div className="rounded-lg border border-rose-700/35 bg-rose-100/80 px-3 py-2.5 text-xs text-rose-950">
                 Intelligence report unavailable — connect and sync with backend to inspect war readiness.
               </div>
-            ) : intelligenceReport.missing_information_flags.length > 0 ? (
+            ) : (intelligenceReport.missing_information_flags?.length ?? 0) > 0 ? (
               <ul className="space-y-2">
                 {intelligenceReport.missing_information_flags.map((flag, idx) => (
                   <li

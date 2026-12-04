@@ -495,7 +495,7 @@ describe('Module 3 — Chief Command & Village Progression UI', () => {
       expect(screen.getByText(/Day 7/)).toBeInTheDocument();
 
       // Switch to Economy & Builder Queue tab and add an upgrade
-      await user.click(screen.getByRole('button', { name: /Economy & Builder Queue/i }));
+      await user.click(screen.getByRole('tab', { name: /Economy & Builder Queue/i }));
       await waitFor(() =>
         expect(screen.getByText(/Non-Overlapping Builder Schedule/i)).toBeInTheDocument()
       );
@@ -507,7 +507,7 @@ describe('Module 3 — Chief Command & Village Progression UI', () => {
       await waitFor(() => expect(screen.getByText(/X-Bow \[QUEUED\]/i)).toBeInTheDocument());
 
       // Switch to Chief Reviewer & Pipeline tab: inspect cross-module conflicts, approval gates & pipeline trace
-      await user.click(screen.getByRole('button', { name: /Chief Reviewer & Pipeline/i }));
+      await user.click(screen.getByRole('tab', { name: /Chief Reviewer & Pipeline/i }));
       await waitFor(() =>
         expect(
           screen.getAllByText(/Hero Upgrade Conflicts With War Offense: Archer Queen/i).length
@@ -537,7 +537,7 @@ describe('Module 3 — Chief Command & Village Progression UI', () => {
       );
 
       // Switch to Memory Agent tab: verify 9 category pills, add outcome, inspect & correct
-      await user.click(screen.getByRole('button', { name: /Memory Agent \(9 Categories\)/i }));
+      await user.click(screen.getByRole('tab', { name: /Memory Agent \(9 Categories\)/i }));
       await waitFor(() => expect(screen.getByText(/USER_CONFIRMED_OUTCOMES \(0\)/i)).toBeInTheDocument());
 
       await user.type(screen.getByPlaceholderText(/CWL Day 2/i), 'War #1 Queen Charge 3-Star');

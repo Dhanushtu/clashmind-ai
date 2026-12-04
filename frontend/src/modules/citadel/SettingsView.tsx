@@ -109,20 +109,21 @@ export function SettingsView() {
         </StonePanel>
 
         <StonePanel title="Display Preferences" badge={<Eye className="h-4 w-4 text-emerald-300" />}>
-          <label className="flex cursor-pointer items-center justify-between rounded-lg border border-white/10 bg-black/30 p-3 text-xs text-slate-200">
-            <div>
-              <div className="font-semibold">Compact Resource Bar Preference</div>
-              <p className="text-[11px] text-slate-400">
+          <div className="flex items-center justify-between rounded-lg border border-white/10 bg-black/30 p-3 text-xs text-slate-200">
+            <label htmlFor="compact-hud-toggle" className="cursor-pointer pr-4">
+              <span className="block font-semibold">Compact Resource Bar Preference</span>
+              <span className="block text-[11px] text-slate-400">
                 Saved locally in browser storage without modifying backend settings.
-              </p>
-            </div>
+              </span>
+            </label>
             <input
+              id="compact-hud-toggle"
               type="checkbox"
               checked={compactHud}
               onChange={(e) => toggleCompactHud(e.target.checked)}
-              className="h-4 w-4 accent-amber-400"
+              className="h-4 w-4 shrink-0 cursor-pointer accent-amber-400"
             />
-          </label>
+          </div>
         </StonePanel>
       </div>
     </div>

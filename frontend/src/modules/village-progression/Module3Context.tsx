@@ -137,15 +137,28 @@ export function Module3Provider({ children }: { children: ReactNode }) {
   }, [activeWar]);
 
   useEffect(() => {
-    void refreshProfiles();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void refreshProfiles();
+    });
+    return () => {
+      active = false;
+    };
   }, [refreshProfiles]);
 
   useEffect(() => {
-    if (activeProfileId !== null) {
-      void refreshWorkspace(activeProfileId);
-    } else {
-      setWorkspace(null);
-    }
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      if (activeProfileId !== null) {
+        void refreshWorkspace(activeProfileId);
+      } else {
+        setWorkspace(null);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [activeProfileId, refreshWorkspace]);
 
   const runMutation = useCallback(

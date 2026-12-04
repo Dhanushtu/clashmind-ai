@@ -1,5 +1,5 @@
 import { Check, CheckCheck, Crosshair, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useState, type MouseEvent } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { useWarRoom } from '../../app/WarRoomContext';
 import { BattleMapCanvas } from '../../components/game/BattleMapCanvas';
 import { StatusBadge } from '../../components/ui/StatusBadge';
@@ -40,9 +40,11 @@ export function ScoutIntelligenceView() {
     (a) => a.adapter_id === 'coc_base_rec_yolov8s_apache2'
   );
 
-  useEffect(() => {
+  const [prevSessKey, setPrevSessKey] = useState(activeSessionId);
+  if (activeSessionId !== prevSessKey) {
+    setPrevSessKey(activeSessionId);
     setSelectedId(null);
-  }, [activeSessionId]);
+  }
 
   const activeMedia = sessionDetail?.active_media?.media_type === 'image' ? sessionDetail.active_media : null;
   const fallbackFrame = sessionDetail?.extracted_frames.find((f) => !f.is_duplicate) ?? sessionDetail?.extracted_frames[0] ?? null;
@@ -265,8 +267,9 @@ export function ScoutIntelligenceView() {
                   {selectedDet.center_x}, {selectedDet.center_y})
                 </div>
                 <div>
-                  <label className="mb-1 block text-[11px] text-slate-400">Assign / Correct Class</label>
+                  <label htmlFor="scout-edit-class" className="mb-1 block text-[11px] text-slate-400">Assign / Correct Class</label>
                   <select
+                    id="scout-edit-class"
                     aria-label="Edit Building Class"
                     value={editClass}
                     onChange={(e) => setEditClass(e.target.value)}
@@ -281,8 +284,9 @@ export function ScoutIntelligenceView() {
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="mb-1 block text-[11px] text-slate-400">Label</label>
+                    <label htmlFor="scout-edit-label" className="mb-1 block text-[11px] text-slate-400">Label</label>
                     <input
+                      id="scout-edit-label"
                       type="text"
                       aria-label="Edit Building Label"
                       value={editLabel}
@@ -292,8 +296,9 @@ export function ScoutIntelligenceView() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-[11px] text-slate-400">Est. Level (Optional)</label>
+                    <label htmlFor="scout-edit-level" className="mb-1 block text-[11px] text-slate-400">Est. Level (Optional)</label>
                     <input
+                      id="scout-edit-level"
                       type="number"
                       min={1}
                       max={25}
@@ -448,8 +453,9 @@ export function ScoutIntelligenceView() {
                 </p>
               ) : (
                 detections.map((d) => (
-                  <div
+                  <button
                     key={d.id}
+                    type="button"
                     onClick={() => {
                       setSelectedId(d.id);
                       setEditClass(d.building_class);
@@ -458,7 +464,7 @@ export function ScoutIntelligenceView() {
                       setEditLevel(d.estimated_level !== null && d.estimated_level !== undefined ? String(d.estimated_level) : '');
                       setEditNotes(d.notes ?? '');
                     }}
-                    className={`flex cursor-pointer items-center justify-between rounded border px-2.5 py-2 text-xs ${
+                    className={`flex w-full cursor-pointer items-center justify-between rounded border px-2.5 py-2 text-left text-xs ${
                       selectedId === d.id
                         ? 'border-sky-500/60 bg-sky-500/10'
                         : 'border-slate-800 bg-[#080d1a] hover:border-slate-700'
@@ -481,7 +487,7 @@ export function ScoutIntelligenceView() {
                       </div>
                     </div>
                     <VisualProvenanceBadge tag={d.provenance_tag} />
-                  </div>
+                  </button>
                 ))
               )}
             </div>
