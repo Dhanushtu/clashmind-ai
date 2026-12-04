@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ClashMind AI Sprint 01 War Intelligence & Allocation API Contract",
+  "version": "1.0.0",
+  "api_prefix": "/api/v1",
+  "endpoints": {
+    "health": {
+      "method": "GET",
+      "path": "/api/v1/health",
+      "description": "Returns backend application health and verified SQLite connectivity status."
+    },
+    "wars": {
+      "list": "GET /api/v1/wars",
+      "create": "POST /api/v1/wars"
+    },
+    "players": {
+      "list": "GET /api/v1/players",
+      "create": "POST /api/v1/players",
+      "update": "PATCH /api/v1/players/{player_id}",
+      "delete": "DELETE /api/v1/players/{player_id}"
+    },
+    "targets": {
+      "list": "GET /api/v1/targets",
+      "create": "POST /api/v1/targets",
+      "update": "PATCH /api/v1/targets/{target_id}",
+      "delete": "DELETE /api/v1/targets/{target_id}"
+    },
+    "assessments": {
+      "list": "GET /api/v1/assessments",
+      "upsert": "POST /api/v1/assessments",
+      "delete": "DELETE /api/v1/assessments/{assessment_id}"
+    },
+    "intelligence": {
+      "report": "GET /api/v1/intelligence/report"
+    },
+    "optimizer": {
+      "run": "POST /api/v1/optimizer/run",
+      "history": "GET /api/v1/optimizer/history"
+    }
+  },
+  "future_module_boundaries": {
+    "module_2_attack_lab": {
+      "status": "planned_sprint_02",
+      "shared_state_inputs": ["war_id", "player_id", "enemy_target_id", "attack_assignment_id"],
+      "expected_outputs": ["tactical_plan", "red_team_critique", "strategy_validation"]
+    },
+    "module_3_village_progression": {
+      "status": "planned_sprint_03",
+      "shared_state_inputs": ["player_id", "war_memory_snapshot"],
+      "expected_outputs": ["upgrade_priorities", "war_readiness_delta"]
+    }
+  }
+}

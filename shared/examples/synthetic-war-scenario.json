@@ -1,0 +1,185 @@
+{
+  "_meta": {
+    "fixture_type": "SYNTHETIC_TEST_FIXTURE",
+    "disclaimer": "Clearly labelled synthetic test scenario for hackathon demonstration and automated tests. Not live Clash of Clans API data.",
+    "designed_property": "Demonstrates a multi-target global allocation where OR-Tools CP-SAT achieves higher total utility than greedy high-score-first allocation."
+  },
+  "war": {
+    "name": "Synthetic Clan War Fixture — 5v5 Tactical Matrix",
+    "clan_name": "ClashMind Synthetic Clan",
+    "opponent_name": "Red Citadel Fixture",
+    "team_size": 5,
+    "status": "active"
+  },
+  "players": [
+    {
+      "name": "SYNTH_ValkyrieLead",
+      "player_tag": "#SYNTH01",
+      "town_hall": 17,
+      "remaining_attacks": 1,
+      "notes": "Synthetic fixture attacker — Root Rider / Valkyrie smash specialist"
+    },
+    {
+      "name": "SYNTH_HybridAce",
+      "player_tag": "#SYNTH02",
+      "town_hall": 16,
+      "remaining_attacks": 2,
+      "notes": "Synthetic fixture attacker — Queen Charge Hybrid"
+    },
+    {
+      "name": "SYNTH_AirStriker",
+      "player_tag": "#SYNTH03",
+      "town_hall": 16,
+      "remaining_attacks": 1,
+      "notes": "Synthetic fixture attacker — Hydra / Dragon Rider"
+    },
+    {
+      "name": "SYNTH_CleanupSpecialist",
+      "player_tag": "#SYNTH04",
+      "town_hall": 15,
+      "remaining_attacks": 2,
+      "notes": "Synthetic fixture attacker — Cleanup & 2-star reach"
+    },
+    {
+      "name": "SYNTH_ReserveScout",
+      "player_tag": "#SYNTH05",
+      "town_hall": 14,
+      "remaining_attacks": 1,
+      "notes": "Synthetic fixture attacker — Lower bracket specialist"
+    }
+  ],
+  "targets": [
+    {
+      "map_position": 1,
+      "name": "SYNTH_Citadel_Core",
+      "town_hall": 17,
+      "is_available": true,
+      "attack_capacity": 1,
+      "stars_earned": 0,
+      "destruction_pct": 0.0,
+      "base_notes": "Synthetic box base with double rage spell towers"
+    },
+    {
+      "map_position": 2,
+      "name": "SYNTH_Invis_Ring",
+      "town_hall": 17,
+      "is_available": true,
+      "attack_capacity": 1,
+      "stars_earned": 0,
+      "destruction_pct": 0.0,
+      "base_notes": "Synthetic central invisibility core"
+    },
+    {
+      "map_position": 3,
+      "name": "SYNTH_Monolith_Cross",
+      "town_hall": 16,
+      "is_available": true,
+      "attack_capacity": 1,
+      "stars_earned": 0,
+      "destruction_pct": 0.0,
+      "base_notes": "Synthetic anti-3 teaser base"
+    },
+    {
+      "map_position": 4,
+      "name": "SYNTH_Cleanup_Island",
+      "town_hall": 15,
+      "is_available": true,
+      "attack_capacity": 2,
+      "stars_earned": 1,
+      "destruction_pct": 62.0,
+      "base_notes": "Synthetic 1-star base configured with cleanup capacity=2"
+    },
+    {
+      "map_position": 5,
+      "name": "SYNTH_Cleared_Outpost",
+      "town_hall": 14,
+      "is_available": false,
+      "attack_capacity": 1,
+      "stars_earned": 3,
+      "destruction_pct": 100.0,
+      "base_notes": "Already 3-starred — marked unavailable"
+    }
+  ],
+  "assessments": [
+    {
+      "player_name": "SYNTH_ValkyrieLead",
+      "target_position": 1,
+      "utility_score": 94.0,
+      "is_eligible": true,
+      "eligibility_reason": "Maxed TH17 army verified against core compartment",
+      "confidence_label": "synthetic_verified"
+    },
+    {
+      "player_name": "SYNTH_ValkyrieLead",
+      "target_position": 2,
+      "utility_score": 92.0,
+      "is_eligible": true,
+      "eligibility_reason": "Strong alternate pathing around invisibility core",
+      "confidence_label": "synthetic_verified"
+    },
+    {
+      "player_name": "SYNTH_HybridAce",
+      "target_position": 1,
+      "utility_score": 84.0,
+      "is_eligible": true,
+      "eligibility_reason": "TH16 warden walk opener feasible on Target #1",
+      "confidence_label": "synthetic_verified"
+    },
+    {
+      "player_name": "SYNTH_HybridAce",
+      "target_position": 2,
+      "utility_score": 45.0,
+      "is_eligible": false,
+      "eligibility_reason": "Ineligible: Missing Fireball equipment for invisibility core",
+      "confidence_label": "synthetic_verified"
+    },
+    {
+      "player_name": "SYNTH_HybridAce",
+      "target_position": 3,
+      "utility_score": 90.0,
+      "is_eligible": true,
+      "eligibility_reason": "Direct TH16 mirror match with verified funnel path",
+      "confidence_label": "synthetic_verified"
+    },
+    {
+      "player_name": "SYNTH_AirStriker",
+      "target_position": 3,
+      "utility_score": 88.0,
+      "is_eligible": true,
+      "eligibility_reason": "Air sweeper alignment favorable for Hydra",
+      "confidence_label": "synthetic_verified"
+    },
+    {
+      "player_name": "SYNTH_AirStriker",
+      "target_position": 4,
+      "utility_score": 76.0,
+      "is_eligible": true,
+      "eligibility_reason": "Safe TH16 dip onto TH15 cleanup target",
+      "confidence_label": "synthetic_verified"
+    },
+    {
+      "player_name": "SYNTH_CleanupSpecialist",
+      "target_position": 3,
+      "utility_score": 68.0,
+      "is_eligible": true,
+      "eligibility_reason": "Reach hit viable for high-percentage 2-star",
+      "confidence_label": "synthetic_verified"
+    },
+    {
+      "player_name": "SYNTH_CleanupSpecialist",
+      "target_position": 4,
+      "utility_score": 87.0,
+      "is_eligible": true,
+      "eligibility_reason": "Mirror cleanup verified from prior scout replay",
+      "confidence_label": "synthetic_verified"
+    },
+    {
+      "player_name": "SYNTH_ReserveScout",
+      "target_position": 4,
+      "utility_score": 72.0,
+      "is_eligible": true,
+      "eligibility_reason": "TH14 cleanup backup after trap reveal",
+      "confidence_label": "synthetic_verified"
+    }
+  ]
+}
