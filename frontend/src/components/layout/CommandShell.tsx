@@ -103,6 +103,12 @@ const MODULE_1_NAV_ITEMS: NavItem[] = [
     shortDesc: 'Baseline & History',
     icon: <BarChart3 className="h-4 w-4" />,
   },
+  {
+    id: 'war-predictor',
+    label: 'War Attack Predictor',
+    shortDesc: 'Pre-Attack ML & CoC API',
+    icon: <Activity className="h-4 w-4" />,
+  },
 ];
 
 const MODULE_2_NAV_ITEMS: NavItem[] = [

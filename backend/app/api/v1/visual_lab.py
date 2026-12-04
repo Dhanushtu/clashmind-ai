@@ -30,6 +30,7 @@ from app.schemas.visual_lab import (
     ConfirmDetectionsRequest,
     ConfirmedLayoutRead,
     CounterfactualRunRequest,
+    DeployZoneAnalysisRead,
     DetectionCreateRequest,
     DetectionRead,
     DetectionUpdateRequest,
@@ -39,6 +40,7 @@ from app.schemas.visual_lab import (
     MediaAssetRead,
     OrchestrateRequest,
     ScoutReportRead,
+    SimilarBaseSearchResponse,
     StrategyGenerateRequest,
     TacticalStrategyRead,
     ThreatMapRead,
@@ -372,6 +374,35 @@ def run_counterfactual_simulation(
     return _service.run_counterfactual(db, session_id=session_id, payload=payload)
 
 
+@router.get("/sessions/{session_id}/similar-bases", response_model=SimilarBaseSearchResponse)
+def get_similar_bases_for_session(
+    session_id: int,
+    top_k: int = Query(default=5, ge=1, le=20),
+    db: Session = Depends(get_db),
+) -> SimilarBaseSearchResponse:
+    """Match confirmed/mapped Screen 2 buildings against Apache-2.0 TH12 reference signatures."""
+    return _service.find_similar_bases(db, session_id=session_id, top_k=top_k)
+
+
+@router.post("/sessions/{session_id}/similar-bases", response_model=SimilarBaseSearchResponse)
+def run_similar_base_search(
+    session_id: int,
+    top_k: int = Query(default=5, ge=1, le=20),
+    db: Session = Depends(get_db),
+) -> SimilarBaseSearchResponse:
+    """Match confirmed/mapped Screen 2 buildings against Apache-2.0 TH12 reference signatures."""
+    return _service.find_similar_bases(db, session_id=session_id, top_k=top_k)
+
+
+@router.get("/sessions/{session_id}/deploy-zone", response_model=DeployZoneAnalysisRead)
+def get_session_deploy_zone(
+    session_id: int,
+    db: Session = Depends(get_db),
+) -> DeployZoneAnalysisRead:
+    """Inspect deploy-zone segmentation status and provisional no-deploy perimeter for confirmed buildings."""
+    return _service.analyze_deploy_zone(db, session_id=session_id)
+
+
 @router.get("/sessions/{session_id}/blueprint", response_model=AttackBlueprintRead)
 def get_attack_blueprint(
     session_id: int,
@@ -457,4 +488,11 @@ async def live_screen_share_ws(
         await websocket.send_json({"type": "error", "message": exc.message})
         await websocket.close(code=1008)
     except WebSocketDisconnect:
+        _service.update_session_status(db, session_id, "live_stopped")
+    except Exception as exc:
+        try:
+            await websocket.send_json({"type": "error", "message": f"Live stream error: {exc}"})
+            await websocket.close(code=1011)
+        except Exception:
+            pass
         _service.update_session_status(db, session_id, "live_stopped")

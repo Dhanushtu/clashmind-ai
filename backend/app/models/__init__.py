@@ -1,5 +1,14 @@
 """ORM models package."""
 
+from app.models.village_progression import (
+    ChiefReviewerReport,
+    MemoryRecord,
+    Module3AgentRun,
+    ProgressionPlanSnapshot,
+    ResourceSnapshot,
+    VillageProfile,
+    VillageUpgradeItem,
+)
 from app.models.visual_lab import (
     ArmyConfiguration,
     AttackBlueprint,
@@ -24,26 +33,43 @@ from app.models.war import (
     Player,
     War,
 )
+from app.models.war_predictor import (
+    CocApiSnapshot,
+    HistoricalWarAttack,
+    WarAttackPredictionLog,
+    WarPredictorModelArtifact,
+)
 
 __all__ = [
     "ArmyConfiguration",
     "AttackAssignment",
     "AttackBlueprint",
     "BaseDetection",
+    "ChiefReviewerReport",
     "CompatibilityAssessment",
     "ConfirmedBaseLayout",
     "EnemyTarget",
     "ExtractedVideoFrame",
     "LiveCalloutEvent",
+    "MemoryRecord",
+    "Module3AgentRun",
     "OptimizationRun",
     "Player",
+    "ProgressionPlanSnapshot",
+    "ResourceSnapshot",
     "TacticalStrategy",
     "ThreatMapSnapshot",
     "UploadedMediaAsset",
+    "VillageProfile",
+    "VillageUpgradeItem",
     "VisualCounterfactualScenario",
     "VisualCriticReview",
     "VisualRedTeamFinding",
     "VisualSession",
     "VisualValidationReport",
     "War",
+    "WarAttackPredictionLog",
+    "WarPredictorModelArtifact",
+    "CocApiSnapshot",
+    "HistoricalWarAttack",
 ]

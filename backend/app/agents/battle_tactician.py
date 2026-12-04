@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.agents.gemini_provider import GeminiStructuredProvider
 from app.core.exceptions import LLMProviderError
+from app.domain.coc_game_data import get_game_data_registry
 from app.domain.coc_mechanics import SPELL_HOUSING_SPACE, TROOP_HOUSING_SPACE
 from app.models.visual_lab import ArmyConfiguration, BaseDetection, TacticalStrategy
 from app.models.war import EnemyTarget, War
@@ -24,13 +25,18 @@ def compute_army_metrics(army: ArmyConfiguration) -> tuple[int, int, list[str]]:
     troop_housing = 0
     spell_housing = 0
     warnings: list[str] = []
+    registry = get_game_data_registry()
 
     for item in army.troops_json or []:
         name = str(item.get("name", "")).strip()
         qty = int(item.get("quantity", 0))
         spec = TROOP_HOUSING_SPACE.get(name.lower())
         if spec is None:
-            warnings.append(f"Unrecognized troop {name!r}: housing space unknown.")
+            gd_item = registry.lookup(name, group="troops")
+            if gd_item is not None and gd_item.get("housingSpace") is not None:
+                troop_housing += int(gd_item["housingSpace"]) * qty
+            else:
+                warnings.append(f"Unrecognized troop {name!r}: housing space unknown.")
         else:
             troop_housing += spec[0] * qty
 
@@ -39,9 +45,24 @@ def compute_army_metrics(army: ArmyConfiguration) -> tuple[int, int, list[str]]:
         qty = int(item.get("quantity", 0))
         cost = SPELL_HOUSING_SPACE.get(name.lower())
         if cost is None:
-            warnings.append(f"Unrecognized spell {name!r}: spell housing space unknown.")
+            gd_spell = registry.lookup(name, group="spells")
+            if gd_spell is not None and gd_spell.get("housingSpace") is not None:
+                spell_housing += int(gd_spell["housingSpace"]) * qty
+            else:
+                warnings.append(f"Unrecognized spell {name!r}: spell housing space unknown.")
         else:
             spell_housing += cost * qty
+
+    if army.player_town_hall is not None:
+        th_check = registry.validate_army_composition(
+            troops=army.troops_json or [],
+            spells=army.spells_json or [],
+            sieges=army.siege_machines_json or [],
+            town_hall=army.player_town_hall,
+        )
+        for msg in th_check.get("town_hall_warnings", []):
+            if msg not in warnings:
+                warnings.append(msg)
 
     return troop_housing, spell_housing, warnings
 
@@ -349,7 +370,7 @@ class BattleTacticianAgent:
                 "stage_order": 3,
                 "name": "Phase 3 — Hero & Spell Support",
                 "timing_window": "Entering overlapping defensive core",
-                "units": [str(h.get("name")) for h in (army.heroes_json or [])],
+                "units": [str(h.get("name")) for h in active_heroes],
                 "action": "Follow hero deployment order and trigger spells per stage markers (never blind-drop).",
             },
             {
@@ -610,16 +631,21 @@ class BattleTacticianAgent:
         """Deterministically revise entry/funnel/weaknesses in response to Red Team & Critic feedback."""
         entry_zones = list(threat_map.get("candidate_entry_zones") or [])
         cur_entry = dict(strategy.entry_point_json or {"x": 0.25, "y": 0.72, "compass": "SW"})
-        # Pick safest unused entry sector if entry_risk was flagged.
-        safe_zone = next(
-            (
-                z
-                for z in entry_zones
-                if math.hypot(float(z["entry_x"]) - float(cur_entry.get("x", 0.5)), float(z["entry_y"]) - float(cur_entry.get("y", 0.5)))
-                > 0.20
-            ),
-            entry_zones[0] if entry_zones else None,
-        )
+        # Advance across distinct entry sectors deterministically without ping-ponging across revisions.
+        distinct_zones = [
+            z
+            for z in entry_zones
+            if math.hypot(
+                float(z["entry_x"]) - float(cur_entry.get("x", 0.5)),
+                float(z["entry_y"]) - float(cur_entry.get("y", 0.5)),
+            )
+            > 0.20
+        ]
+        if distinct_zones:
+            pick_idx = min(len(distinct_zones) - 1, max(0, strategy.revision_number - 1))
+            safe_zone = distinct_zones[pick_idx]
+        else:
+            safe_zone = entry_zones[0] if entry_zones else None
         new_entry = (
             {
                 "x": safe_zone["entry_x"],
@@ -646,6 +672,22 @@ class BattleTacticianAgent:
             {"x": core_pt[0], "y": core_pt[1], "stage": "Core Lock", "note": "Primary objective compartment"},
         ]
 
+        revised_stages = [dict(st) for st in (strategy.deployment_stages_json or [])]
+        if revised_stages:
+            revised_stages[0]["action"] = (
+                f"Clear left/right perimeter flanks around {new_entry.get('compass', 'revised entry')} "
+                "to prevent outside drift."
+            )
+
+        revised_spells = []
+        mid_pt = self._build_point_toward((ex, ey), core_pt, 0.48)
+        for sp in strategy.spell_stages_json or []:
+            sp_copy = dict(sp)
+            if str(sp_copy.get("spell_name", "")).lower() in {"poison", "healing", "heal", "jump"}:
+                sp_copy["target_x"] = mid_pt[0]
+                sp_copy["target_y"] = mid_pt[1]
+            revised_spells.append(sp_copy)
+
         explanations = dict(strategy.explanations_json or {})
         explanations["why_entry_point"] = (
             f"Revised to {new_entry.get('compass')} addressing Critic/Red Team feedback: "
@@ -667,8 +709,8 @@ class BattleTacticianAgent:
             "alternative_route": list(strategy.alternative_route_json or []),
             "hero_sequence": list(strategy.hero_sequence_json or []),
             "siege_recommendation": strategy.siege_recommendation,
-            "spell_stages": list(strategy.spell_stages_json or []),
-            "deployment_stages": list(strategy.deployment_stages_json or []),
+            "spell_stages": revised_spells,
+            "deployment_stages": revised_stages,
             "timing_windows": list(strategy.timing_windows_json or []),
             "threats_addressed": list(strategy.threats_addressed_json or []),
             "known_weaknesses": list(

@@ -26,11 +26,13 @@ export function LiveRaidAssistantView() {
   const streamRef = useRef<MediaStream | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const timerRef = useRef<number | null>(null);
+  const isSharingRef = useRef(false);
 
   const strategies = sessionDetail?.strategies ?? [];
   const activeStratId = selectedStrategyId ?? strategies[0]?.id ?? null;
 
   const stopSharing = useCallback(() => {
+    isSharingRef.current = false;
     if (timerRef.current !== null) {
       window.clearInterval(timerRef.current);
       timerRef.current = null;
@@ -108,6 +110,7 @@ export function LiveRaidAssistantView() {
     wsRef.current = ws;
 
     ws.onopen = () => {
+      isSharingRef.current = true;
       setWsState('streaming');
       setIsSharing(true);
       if (activeStratId) {
@@ -165,7 +168,8 @@ export function LiveRaidAssistantView() {
     };
 
     ws.onclose = () => {
-      if (isSharing) {
+      if (isSharingRef.current) {
+        setCaptureError('WebSocket connection closed unexpectedly. Stopped live screen sharing safely.');
         stopSharing();
       }
     };

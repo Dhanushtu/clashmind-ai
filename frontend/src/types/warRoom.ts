@@ -484,6 +484,20 @@ export interface DetectorCapabilities {
   model_license: string;
   supported_classes: string[];
   limitations: string[];
+  available_adapters?: Array<{
+    adapter_id: string;
+    name: string;
+    license: string;
+    available: boolean;
+    mode: string;
+    benchmark_note: string;
+  }>;
+  deploy_zone_status?: {
+    model_available: boolean;
+    mode: string;
+    license_status: string;
+    distinction_note?: string;
+  };
 }
 
 export interface VisualSessionSummary {
@@ -1003,6 +1017,15 @@ export interface AttackBlueprintData {
     }>;
     siege_path?: Array<{ x: number; y: number; label: string }>;
     deployment_stages: Array<{ stage_order: number; name: string; timing_window: string; units: string[]; action: string }>;
+    deploy_zone?: {
+      mode: string;
+      provenance_tag: VisualProvenanceTag;
+      no_deploy_coverage_pct?: number;
+      deployable_coverage_pct?: number;
+      no_deploy_polygons?: Array<Array<[number, number]>>;
+      deployable_markers_check?: Array<{ x: number; y: number; deployable: boolean; status: string }>;
+      warnings?: string[];
+    } | null;
     visual_legend: Record<string, string>;
   };
   created_at: string;
@@ -1071,6 +1094,7 @@ export type ScreenId =
   | 'optimizer'
   | 'results'
   | 'evaluation'
+  | 'war-predictor'
   | 'visual-war-room'
   | 'scout-intelligence'
   | 'threat-map'
@@ -1083,3 +1107,531 @@ export type ScreenId =
   | 'village-progression'
   | 'history-reports'
   | 'settings';
+
+export type MemoryCategory =
+  | 'WAR_HISTORY'
+  | 'ATTACK_STRATEGIES'
+  | 'ARMY_CONFIGURATIONS'
+  | 'BASE_ANALYSIS'
+  | 'USER_CONFIRMED_OUTCOMES'
+  | 'VILLAGE_PROGRESSION'
+  | 'UPGRADE_HISTORY'
+  | 'USER_PREFERENCES'
+  | 'AGENT_DECISIONS';
+
+export type MemoryVerificationStatus =
+  | 'USER_CONFIRMED_FACT'
+  | 'OBSERVED_OUTCOME'
+  | 'AI_RECOMMENDATION'
+  | 'UNVERIFIED_INFO';
+
+export type ProgressionGoal = 'balanced' | 'war_ready' | 'strategic_rush' | 'hero_max' | 'th_push';
+export type UpgradeCategory = 'defense' | 'hero' | 'lab' | 'army' | 'economy' | 'siege' | 'wall';
+export type ResourceType = 'gold' | 'elixir' | 'dark_elixir' | 'none' | 'unknown';
+export type UpgradePriority = 'critical' | 'high' | 'medium' | 'low';
+export type UpgradeStatus = 'queued' | 'in_progress' | 'completed';
+export type ChiefVerdict =
+  | 'APPROVED'
+  | 'APPROVED_WITH_CONDITIONS'
+  | 'CONFLICTS_DETECTED'
+  | 'INSUFFICIENT_DATA';
+export type Module3AgentExecutionStatus =
+  | 'COMPLETED'
+  | 'COMPLETED_WITH_WARNINGS'
+  | 'NEEDS_USER_APPROVAL'
+  | 'INSUFFICIENT_DATA'
+  | 'DEGRADED'
+  | 'FAILED';
+
+export interface BuilderAssignmentInput {
+  builder_slot: number;
+  task_name: string;
+  category: UpgradeCategory;
+  remaining_hours: number | null;
+  is_timer_known: boolean;
+  notes?: string | null;
+}
+
+export interface CurrentResearchInput {
+  name: string;
+  category: 'troop' | 'spell' | 'siege' | 'unknown';
+  from_level?: number | null;
+  to_level?: number | null;
+  remaining_hours?: number | null;
+  is_timer_known: boolean;
+}
+
+export interface VillageCompletenessStatus {
+  is_complete_for_planning: boolean;
+  completeness_pct: number;
+  available_builders_count: number;
+  busy_builders_count: number;
+  missing_fields: string[];
+  warnings: string[];
+}
+
+export interface VillageProfile {
+  id: number;
+  war_id: number | null;
+  player_id: number | null;
+  player_name: string;
+  profile_label: string | null;
+  town_hall: number;
+  builders_total: number;
+  builder_assignments: BuilderAssignmentInput[];
+  lab_level: number | null;
+  current_research: CurrentResearchInput | null;
+  gold: number | null;
+  elixir: number | null;
+  dark_elixir: number | null;
+  gems: number | null;
+  gold_storage_cap: number | null;
+  elixir_storage_cap: number | null;
+  dark_elixir_storage_cap: number | null;
+  hero_levels: Record<string, number>;
+  troop_levels: Record<string, number>;
+  spell_levels: Record<string, number>;
+  siege_levels: Record<string, number>;
+  building_levels: Record<string, number>;
+  magic_items: Record<string, number>;
+  preferred_army: string | null;
+  progression_goal: ProgressionGoal;
+  notes: string | null;
+  completeness: VillageCompletenessStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface VillageProfileCreateInput {
+  player_name: string;
+  profile_label?: string | null;
+  war_id?: number | null;
+  player_id?: number | null;
+  town_hall: number;
+  builders_total: number;
+  builder_assignments?: BuilderAssignmentInput[];
+  lab_level?: number | null;
+  current_research?: CurrentResearchInput | null;
+  gold?: number | null;
+  elixir?: number | null;
+  dark_elixir?: number | null;
+  gems?: number | null;
+  gold_storage_cap?: number | null;
+  elixir_storage_cap?: number | null;
+  dark_elixir_storage_cap?: number | null;
+  hero_levels?: Record<string, number>;
+  troop_levels?: Record<string, number>;
+  spell_levels?: Record<string, number>;
+  siege_levels?: Record<string, number>;
+  building_levels?: Record<string, number>;
+  magic_items?: Record<string, number>;
+  preferred_army?: string | null;
+  progression_goal?: ProgressionGoal;
+  notes?: string | null;
+}
+
+export interface VillageProfileUpdateInput extends Partial<VillageProfileCreateInput> {
+  clear_current_research?: boolean;
+}
+
+export interface ResourceSnapshotItem {
+  id: number;
+  profile_id: number;
+  gold: number | null;
+  elixir: number | null;
+  dark_elixir: number | null;
+  gems: number | null;
+  captured_source: string;
+  notes: string | null;
+  created_at: string;
+}
+
+export interface VillageUpgradeItem {
+  id: number;
+  profile_id: number;
+  name: string;
+  category: UpgradeCategory;
+  from_level: number | null;
+  to_level: number | null;
+  duration_hours: number | null;
+  resource_type: ResourceType;
+  resource_cost: number | null;
+  priority: UpgradePriority;
+  status: UpgradeStatus;
+  builder_slot: number | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface VillageUpgradeItemCreateInput {
+  profile_id: number;
+  name: string;
+  category: UpgradeCategory;
+  from_level?: number | null;
+  to_level?: number | null;
+  duration_hours?: number | null;
+  resource_type?: ResourceType;
+  resource_cost?: number | null;
+  priority?: UpgradePriority;
+  status?: UpgradeStatus;
+  builder_slot?: number | null;
+  notes?: string | null;
+}
+
+export interface BuilderSlotAllocation {
+  builder_slot: number;
+  current_task: string | null;
+  current_remaining_hours: number | null;
+  assigned_upgrades: Array<{
+    upgrade_id: number;
+    name: string;
+    category: UpgradeCategory;
+    priority: UpgradePriority;
+    start_hour: number;
+    end_hour: number | null;
+    duration_hours: number | null;
+    resource_type: ResourceType;
+    resource_cost: number | null;
+    is_provisional_timing: boolean;
+  }>;
+  idle_until_hour: number;
+  is_provisional: boolean;
+  note: string;
+}
+
+export interface LabRecommendation {
+  upgrade_name: string;
+  category: string;
+  priority: UpgradePriority;
+  rationale: string;
+  status: string;
+  duration_hours: number | null;
+  resource_cost: number | null;
+  resource_type: ResourceType;
+  is_provisional: boolean;
+}
+
+export interface HeroRecommendation {
+  hero_name: string;
+  current_level: number | null;
+  action: string;
+  war_conflict_risk: 'none' | 'moderate' | 'high' | 'unknown';
+  rationale: string;
+}
+
+export interface MagicItemRecommendation {
+  item_name: string;
+  owned_count: number;
+  verdict: 'USE_NOW' | 'SAVE_FOR_HIGH_VALUE' | 'HOLD_MISSING_TIMER_INFO';
+  target_upgrade: string | null;
+  opportunity_cost_note: string;
+}
+
+export interface ResourceShortfallSummary {
+  gold_available: number | null;
+  elixir_available: number | null;
+  dark_elixir_available: number | null;
+  gems_available: number | null;
+  queued_gold_cost: number;
+  queued_elixir_cost: number;
+  queued_dark_elixir_cost: number;
+  gold_shortfall: number | null;
+  elixir_shortfall: number | null;
+  dark_elixir_shortfall: number | null;
+  unknown_cost_item_count: number;
+  resource_notes: string[];
+}
+
+export interface SevenDayBlueprintDay {
+  day_number: number;
+  focus: string;
+  builder_actions: string[];
+  lab_action: string;
+  resource_expectation: string;
+  is_provisional: boolean;
+  missing_inputs: string[];
+}
+
+export interface ProgressionPlanSnapshot {
+  id: number;
+  profile_id: number;
+  war_id: number | null;
+  planning_mode: string;
+  is_provisional: boolean;
+  economy_summary: string;
+  builder_schedule: BuilderSlotAllocation[];
+  lab_recommendations: LabRecommendation[];
+  hero_recommendations: HeroRecommendation[];
+  resource_analysis: ResourceShortfallSummary;
+  magic_item_recommendations: MagicItemRecommendation[];
+  seven_day_blueprint: SevenDayBlueprintDay[];
+  warnings: string[];
+  explanations: string[];
+  created_at: string;
+}
+
+export interface MemoryRecord {
+  id: number;
+  memory_uid: string;
+  profile_id: number | null;
+  war_id: number | null;
+  visual_session_id: number | null;
+  category: MemoryCategory;
+  title: string;
+  source: string;
+  verification_status: MemoryVerificationStatus;
+  confidence: number;
+  content: Record<string, unknown>;
+  user_corrected: boolean;
+  correction_note: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MemoryPatternSummary {
+  total_records: number;
+  category_counts: Record<string, number>;
+  verified_outcome_count: number;
+  ai_proposal_only_count: number;
+  inferred_preferred_armies: string[];
+  repeated_risk_warnings: string[];
+  completed_upgrades_count: number;
+  notes: string[];
+}
+
+export interface MemorySyncResponse {
+  created_count: number;
+  skipped_existing_count: number;
+  total_memories: number;
+  created_memory_uids: string[];
+}
+
+export interface ChiefConflictItem {
+  conflict_id: string;
+  severity: 'high' | 'medium' | 'low';
+  modules_involved: string[];
+  title: string;
+  description: string;
+  evidence: string[];
+}
+
+export interface ChiefTradeoffItem {
+  topic: string;
+  short_term_impact: string;
+  long_term_impact: string;
+  recommended_balance: string;
+}
+
+export interface ChiefRecommendationItem {
+  priority: 'critical' | 'high' | 'medium' | 'low';
+  action: string;
+  rationale: string;
+  owner_agent:
+    | 'economy_agent'
+    | 'memory_agent'
+    | 'war_allocation_agent'
+    | 'battle_tactician'
+    | 'player_chief';
+}
+
+export interface ChiefApprovalDecision {
+  decision_id: string;
+  prompt: string;
+  options: string[];
+  default_safe_choice: string;
+  reason: string;
+}
+
+export interface ChiefReviewerReport {
+  id: number;
+  profile_id: number | null;
+  war_id: number | null;
+  visual_session_id: number | null;
+  progression_plan_id: number | null;
+  overall_verdict: ChiefVerdict;
+  executive_summary: string;
+  cross_module_inputs: Record<string, unknown>;
+  conflicts_detected: ChiefConflictItem[];
+  unsupported_claims: string[];
+  missing_information: string[];
+  tradeoffs: ChiefTradeoffItem[];
+  recommendations: ChiefRecommendationItem[];
+  decisions_requiring_approval: ChiefApprovalDecision[];
+  confidence: number;
+  created_at: string;
+}
+
+export interface Module3AgentExecutionRecord {
+  agent_id: string;
+  task: string;
+  input_references: string[];
+  findings: string[];
+  evidence: string[];
+  recommendations: string[];
+  confidence: number;
+  warnings: string[];
+  execution_status: Module3AgentExecutionStatus;
+}
+
+export interface Module3OrchestrationRun {
+  id: number;
+  profile_id: number;
+  war_id: number | null;
+  visual_session_id: number | null;
+  status: string;
+  progression_plan_id: number | null;
+  chief_report_id: number | null;
+  pipeline_stages: string[];
+  agent_outputs: Module3AgentExecutionRecord[];
+  created_at: string;
+}
+
+export interface VillageWorkspaceDetail {
+  profile: VillageProfile;
+  linked_war_summary: Record<string, unknown> | null;
+  linked_visual_session_summary: Record<string, unknown> | null;
+  resource_snapshots: ResourceSnapshotItem[];
+  upgrade_items: VillageUpgradeItem[];
+  latest_plan: ProgressionPlanSnapshot | null;
+  latest_chief_report: ChiefReviewerReport | null;
+  latest_orchestration: Module3OrchestrationRun | null;
+  memory_records: MemoryRecord[];
+  memory_patterns: MemoryPatternSummary;
+}
+
+export interface SimilarBaseMatchItem {
+  reference_id: string;
+  disparity: number;
+  similarity_score: number;
+  matched_defenses_count: number;
+  query_mappable_count: number;
+  total_reference_objects: number;
+  youtube_link: string | null;
+}
+
+export interface SimilarBaseSearchResponse {
+  session_id: number;
+  status: string;
+  dataset_provenance: string;
+  reference_count: number;
+  query_mappable_count: number;
+  matches: SimilarBaseMatchItem[];
+  limitations: string[];
+}
+
+export interface DeployZoneAnalysisResponse {
+  session_id: number;
+  adapter_status: {
+    model_available: boolean;
+    mode: string;
+    license_status: string;
+    distinction_note?: string;
+  };
+  mode: string;
+  provenance_tag: VisualProvenanceTag;
+  no_deploy_coverage_pct: number | null;
+  deployable_coverage_pct: number | null;
+  no_deploy_polygons: Array<Array<[number, number]>>;
+  deployable_markers_check: Array<{ x: number; y: number; deployable: boolean; status: string }>;
+  warnings: string[];
+}
+
+export interface WarPredictorModelInfo {
+  id: number | null;
+  model_version: string;
+  mode: string;
+  status: string;
+  algorithm: string;
+  dataset_rows: number;
+  distinct_wars: number;
+  positive_rate: number;
+  feature_names: string[];
+  forbidden_post_attack_features: string[];
+  metrics: Record<string, unknown>;
+  feature_importances: Array<{ feature: string; importance: number }>;
+  notes: string | null;
+  trained_at: string | null;
+}
+
+export interface WarPredictorStatus {
+  coc_api_configured: boolean;
+  coc_api_base_url: string;
+  dataset_rows: number;
+  distinct_wars: number;
+  three_star_rate: number | null;
+  min_rows_required: number;
+  min_wars_required: number;
+  mode_1_ready: boolean;
+  mode_2_status: 'NOT_IMPLEMENTED';
+  mode_2_note: string;
+  latest_model: WarPredictorModelInfo | null;
+  recent_snapshots_count: number;
+}
+
+export interface WarAttackPredictionResult {
+  mode: 'pre_attack' | 'in_attack_live';
+  status: 'PREDICTED' | 'INSUFFICIENT_DATA' | 'NOT_IMPLEMENTED';
+  provenance_tag: string;
+  three_star_probability: number | null;
+  three_star_probability_pct: number | null;
+  uncertainty_band: string;
+  confidence_note: string;
+  model_version: string | null;
+  dataset_rows: number;
+  distinct_wars: number;
+  attacker_historical_stats: Record<string, number> | null;
+  feature_values_used: Record<string, number>;
+  top_feature_importances: Array<{ feature: string; importance: number }>;
+  forbidden_post_attack_excluded: string[];
+  limitations: string[];
+}
+
+export interface CocApiIngestResult {
+  status: string;
+  source: string;
+  clan_tag: string | null;
+  war_key: string | null;
+  war_state: string | null;
+  inserted_count: number;
+  skipped_duplicate_count: number;
+  total_dataset_rows: number;
+  distinct_wars: number;
+  message: string;
+}
+
+export interface HistoricalWarAttackItem {
+  id: number;
+  war_key: string;
+  source: string;
+  clan_tag: string;
+  opponent_tag: string;
+  war_state: string;
+  war_size: number;
+  attacker_tag: string;
+  attacker_name: string;
+  attacker_th: number;
+  attacker_map_pos: number;
+  defender_tag: string;
+  defender_name: string;
+  defender_th: number;
+  defender_map_pos: number;
+  attack_order: number;
+  is_cleanup_attempt: boolean;
+  prior_best_stars_on_defender: number;
+  stars: number;
+  destruction_pct: number;
+  duration_seconds: number | null;
+  recorded_at: string;
+}
+
+export interface TownHallLimitsResponse {
+  town_hall: number;
+  supported_in_snapshot: boolean;
+  source_version: string;
+  license: string;
+  max_army_camp_housing: number | null;
+  max_spell_capacity: number | null;
+  max_siege_machines: number | null;
+  note?: string;
+}

@@ -23,6 +23,7 @@ class AttackBlueprintBuilder:
         strategy: TacticalStrategy,
         red_team_findings: Sequence[VisualRedTeamFinding],
         validation_report: VisualValidationReport | None,
+        deploy_zone: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         buildings_layer = []
         for d in detections:
@@ -170,6 +171,7 @@ class AttackBlueprintBuilder:
             "hero_markers": hero_markers,
             "siege_path": siege_path,
             "deployment_stages": list(strategy.deployment_stages_json or []),
+            "deploy_zone": deploy_zone,
             "visual_legend": {
                 "VERIFIED_INPUT": "Confirmed user / manual building positions",
                 "DERIVED_RESULT": "Estimated defensive range radii & spatial overlaps",

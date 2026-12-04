@@ -858,4 +858,177 @@ describe('Module 2 — Visual Counterfactual Attack Lab UI', () => {
     await user.click(screen.getAllByText('Attack Blueprint')[0]);
     await waitFor(() => expect(screen.getByText(/Deployment Stage Stepper/i)).toBeInTheDocument());
   });
+
+  it('resets army draft across session switches, edits full detection attributes safely, flags blueprint strategy mismatch, and cleans up unexpected WS close', async () => {
+    const user = userEvent.setup();
+    const detailSession10 = makeSessionDetail();
+    const detailSession11 = makeSessionDetail({
+      session: {
+        ...detailSession10.session,
+        id: 11,
+        title: 'Fresh Empty Session #11',
+        status: 'created',
+      },
+      army_config: null,
+      strategies: [
+        detailSession10.strategies[0],
+        {
+          ...detailSession10.strategies[0],
+          id: 51,
+          strategy_code: 'strat_beta',
+          name: 'Plan B — Direct Dive',
+          entry_point: { x: 0.2, y: 0.22, compass: 'NW', label: 'NW Entry' },
+        },
+      ],
+      latest_blueprint: {
+        id: 888,
+        session_id: 10,
+        strategy_id: 50,
+        war_id: SYNTHETIC_WAR.id,
+        media_asset_id: 1,
+        blueprint_version: 1,
+        validation_status: 'VALID',
+        created_at: '2026-12-04T12:00:00Z',
+        layers: {
+          coordinate_system: 'normalized_0_to_1',
+          strategy_id: 50,
+          strategy_name: 'Plan A',
+          archetype: 'air',
+          validation_status: 'VALID',
+          buildings: [],
+          threat_coverage: [],
+          overlapping_zones: [],
+          cc_range: { available: false, status: 'missing_cc', center_x: null, center_y: null, trigger_range_tiles: null, normalized_radius: null, provenance_tag: 'MISSING_INFORMATION', note: 'Missing' },
+          trap_zones: [],
+          risk_indicators: [],
+          entry_marker: { x: 0.8, y: 0.76, compass: 'SE', label: 'SE Entry', provenance_tag: 'HYPOTHETICAL_SCENARIO', evidence: 'Test' },
+          funnel_arrows: [],
+          main_route: [
+            { x: 0.8, y: 0.76, stage: 'Entry', note: 'Start', provenance_tag: 'HYPOTHETICAL_SCENARIO' },
+            { x: 0.5, y: 0.5, stage: 'Core', note: 'End', provenance_tag: 'HYPOTHETICAL_SCENARIO' },
+          ],
+          alternative_routes: [],
+          spell_markers: [],
+          hero_markers: [],
+          siege_path: [],
+          deployment_stages: [],
+          visual_legend: { VERIFIED_INPUT: 'Confirmed' },
+        },
+      },
+    });
+    const patchedBodies: Array<Record<string, unknown>> = [];
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = (init?.method ?? 'GET').toUpperCase();
+        if (url.endsWith('/health')) return jsonRes(SYNTHETIC_HEALTH);
+        if (url.endsWith('/wars')) return jsonRes([SYNTHETIC_WAR]);
+        if (url.endsWith('/intelligence/modules')) return jsonRes(SYNTHETIC_MODULES);
+        if (url.includes('/intelligence/report')) return jsonRes(SYNTHETIC_INTEL_REPORT);
+        if (url.includes('/players')) return jsonRes(SYNTHETIC_PLAYERS);
+        if (url.includes('/targets')) return jsonRes(SYNTHETIC_TARGETS);
+        if (url.includes('/assessments')) return jsonRes(SYNTHETIC_ASSESSMENTS);
+        if (url.includes('/optimizer/history')) return jsonRes([SYNTHETIC_HISTORY_ITEM]);
+        if (url.includes('/optimizer/evaluation')) return jsonRes(SYNTHETIC_REAL_WAR_EVALUATION_TIED);
+        if (url.endsWith('/visual-lab/capabilities')) return jsonRes(BASE_CAPABILITIES);
+        if (url.includes('/visual-lab/sessions?') || url.endsWith('/visual-lab/sessions')) {
+          return jsonRes([detailSession10.session, detailSession11.session]);
+        }
+        if (url.endsWith('/visual-lab/sessions/10')) return jsonRes(detailSession10);
+        if (url.endsWith('/visual-lab/sessions/11')) return jsonRes(detailSession11);
+        if (url.includes('/detections/') && method === 'PATCH') {
+          const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+          patchedBodies.push(body);
+          return jsonRes({
+            ...detailSession10.detections[0],
+            ...body,
+            verification_status: 'confirmed',
+          });
+        }
+        return jsonRes({});
+      })
+    );
+
+    render(<App />);
+    await waitFor(() => expect(screen.getByText(/Deterministic intelligence processing/i)).toBeInTheDocument());
+
+    // 1. Scout Intelligence: inspect detection, edit class + label + estimated_level
+    await user.click(screen.getAllByText('Scout Intelligence')[0]);
+    await waitFor(() => expect(screen.getAllByText(/Unclassified Salient ROI/i).length).toBeGreaterThanOrEqual(1));
+    await user.click(screen.getAllByText(/Unclassified Salient ROI/i)[0]);
+    await user.selectOptions(screen.getByLabelText('Edit Building Class'), 'scattershot');
+    const labelInput = screen.getByLabelText('Edit Building Label');
+    await user.clear(labelInput);
+    await user.type(labelInput, 'North Scatter');
+    const levelInput = screen.getByLabelText('Edit Estimated Level');
+    await user.type(levelInput, '4');
+    await user.click(screen.getByText('Save & Confirm'));
+    await waitFor(() =>
+      expect(
+        patchedBodies.some(
+          (b) => b.building_class === 'scattershot' && b.label === 'North Scatter' && b.estimated_level === 4
+        )
+      ).toBe(true)
+    );
+
+    // 2. Switch to Session #11 (which has army_config=null) -> verify Army Configuration resets instead of leaking Session #10
+    await user.click(screen.getAllByText('Army Configuration')[0]);
+    await waitFor(() => expect(screen.getByText(/Saved Troop Space: 200\/320/i)).toBeInTheDocument());
+    const sessionSelect = screen.getByLabelText('Active Visual Lab Session');
+    await user.selectOptions(sessionSelect, '11');
+    await waitFor(() => expect(screen.queryByText(/Saved Troop Space:/i)).not.toBeInTheDocument());
+    expect(screen.getByText(/Live Troop Draft: 270\/320/i)).toBeInTheDocument();
+
+    // 3. Switch to Plan B on Battle Tactician then inspect Blueprint strategy mismatch banner
+    await user.click(screen.getAllByText('Battle Tactician')[0]);
+    await waitFor(() => expect(screen.getByText('Plan B — Direct Dive')).toBeInTheDocument());
+    await user.click(screen.getByText('Plan B — Direct Dive'));
+    await user.click(screen.getAllByText('Attack Blueprint')[0]);
+    await waitFor(() =>
+      expect(screen.getByText(/Displayed blueprint belongs to Strategy #50, while Strategy #51 is selected/i)).toBeInTheDocument()
+    );
+
+    // 4. Verify unexpected WebSocket close stops screen-sharing stream cleanly (no stale closure bug)
+    const stopTrackSpy = vi.fn();
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getDisplayMedia: vi.fn().mockResolvedValue({
+          getVideoTracks: () => [{ stop: stopTrackSpy, onended: null }],
+          getTracks: () => [{ stop: stopTrackSpy }],
+        }),
+      },
+    });
+    const wsHolder: { current: { onopen: (() => void) | null; onclose: (() => void) | null } | null } = {
+      current: null,
+    };
+    class DropTestWebSocket {
+      static OPEN = 1;
+      readyState = 1;
+      onopen: (() => void) | null = null;
+      onmessage: ((e: { data: string }) => void) | null = null;
+      onerror: (() => void) | null = null;
+      onclose: (() => void) | null = null;
+      constructor(_url: string) {
+        wsHolder.current = this;
+        setTimeout(() => {
+          this.onopen?.();
+        }, 0);
+      }
+      send() {}
+      close() {
+        this.readyState = 3;
+      }
+    }
+    vi.stubGlobal('WebSocket', DropTestWebSocket);
+    await user.click(screen.getAllByText('Live Raid Assistant')[0]);
+    await waitFor(() => expect(screen.getByText('Start Screen Sharing')).toBeInTheDocument());
+    await user.click(screen.getByText('Start Screen Sharing'));
+    await waitFor(() => expect(screen.getByText('Stop Screen Sharing')).toBeInTheDocument());
+    wsHolder.current?.onclose?.();
+    await waitFor(() => expect(screen.getByText(/closed unexpectedly/i)).toBeInTheDocument());
+    expect(stopTrackSpy).toHaveBeenCalled();
+  });
 });

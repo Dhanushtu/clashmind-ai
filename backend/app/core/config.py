@@ -52,6 +52,11 @@ class Settings(BaseSettings):
     max_video_extracted_frames: int = Field(default=24, ge=1, le=120)
     inference_max_dimension: int = Field(default=1280, ge=320, le=4096)
     coc_detector_model_path: str = ""
+    coc_deploy_zone_model_path: str = ""
+    coc_api_base_url: str = "https://api.clashofclans.com/v1"
+    coc_api_timeout_seconds: float = Field(default=12.0, gt=1.0, le=60.0)
+    coc_api_default_clan_tags: str = ""
+    war_predictor_model_dir: str = "models/predictor"
 
     @field_validator("coc_max_town_hall")
     @classmethod

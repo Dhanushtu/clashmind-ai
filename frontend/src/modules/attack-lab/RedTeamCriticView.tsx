@@ -68,7 +68,7 @@ export function RedTeamCriticView() {
               <button
                 type="button"
                 disabled={isLabBusy || !activeStratId}
-                onClick={() => void runRedTeam(activeStratId ?? undefined)}
+                onClick={() => void runRedTeam(activeStratId ?? undefined).catch(() => {})}
                 className="inline-flex items-center gap-1.5 rounded-lg border-2 border-rose-300/70 border-b-4 border-b-rose-900 bg-gradient-to-b from-rose-500 to-rose-700 px-3 py-1.5 text-xs font-bold text-white shadow hover:brightness-105 disabled:opacity-50"
               >
                 <ShieldAlert className="h-3.5 w-3.5" />
@@ -77,7 +77,7 @@ export function RedTeamCriticView() {
               <button
                 type="button"
                 disabled={isLabBusy || !activeStratId}
-                onClick={() => void runCritic(activeStratId ?? undefined)}
+                onClick={() => void runCritic(activeStratId ?? undefined).catch(() => {})}
                 className="inline-flex items-center gap-1.5 rounded-lg border-2 border-amber-300/80 border-b-4 border-b-amber-800 bg-gradient-to-b from-amber-300 via-amber-400 to-amber-600 px-3 py-1.5 text-xs font-bold text-amber-950 shadow hover:brightness-105 disabled:opacity-50"
               >
                 Run Critic Review
@@ -85,7 +85,7 @@ export function RedTeamCriticView() {
               <button
                 type="button"
                 disabled={isLabBusy || !activeStratId}
-                onClick={() => void validateStrategy(activeStratId ?? undefined)}
+                onClick={() => void validateStrategy(activeStratId ?? undefined).catch(() => {})}
                 className="inline-flex items-center gap-1.5 rounded-lg border-2 border-sky-300/70 border-b-4 border-b-blue-900 bg-gradient-to-b from-sky-400 to-blue-700 px-3 py-1.5 text-xs font-bold text-white shadow hover:brightness-105 disabled:opacity-50"
               >
                 <ShieldCheck className="h-3.5 w-3.5" />
@@ -94,7 +94,7 @@ export function RedTeamCriticView() {
               <button
                 type="button"
                 disabled={isLabBusy || !activeStratId}
-                onClick={() => void reviseStrategy(activeStratId ?? undefined)}
+                onClick={() => void reviseStrategy(activeStratId ?? undefined).catch(() => {})}
                 className="inline-flex items-center gap-1.5 rounded-lg border-2 border-emerald-300/70 border-b-4 border-b-emerald-900 bg-gradient-to-b from-emerald-400 to-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow hover:brightness-105 disabled:opacity-50"
               >
                 <RefreshCw className="h-3.5 w-3.5" />

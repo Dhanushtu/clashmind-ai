@@ -113,7 +113,7 @@ export function VisualLabHeader({ subtitle }: { subtitle: string }) {
             {activeSessionId && hasMedia && (
               <button
                 type="button"
-                onClick={() => void orchestratePipeline({ max_revisions: 2, use_llm_enrichment: true })}
+                onClick={() => void orchestratePipeline({ max_revisions: 2, use_llm_enrichment: true }).catch(() => {})}
                 disabled={isLabBusy}
                 className="inline-flex items-center gap-1.5 rounded-lg border-2 border-amber-300/80 border-b-4 border-b-amber-800 bg-gradient-to-b from-amber-300 via-amber-400 to-amber-600 px-3 py-1.5 font-mono text-xs font-bold text-amber-950 hover:brightness-105 disabled:opacity-50"
               >

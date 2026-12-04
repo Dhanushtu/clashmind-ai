@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -81,7 +82,10 @@ interface VisualLabContextValue {
   ) => Promise<void>;
   uploadVideo: (file: File) => Promise<void>;
   processVideo: (sampleFps: number, maxFrames: number) => Promise<void>;
-  analyzeVisual: (includeUnclassified?: boolean) => Promise<void>;
+  analyzeVisual: (
+    includeUnclassified?: boolean,
+    detectorAdapter?: 'auto' | 'opencv_honest' | 'coc_base_rec_yolov8s_apache2'
+  ) => Promise<void>;
   addManualDetection: (payload: {
     building_class: string;
     label?: string;
@@ -157,6 +161,8 @@ export function VisualLabProvider({ children }: { children: ReactNode }) {
   const [isLabLoading, setIsLabLoading] = useState(false);
   const [isLabBusy, setIsLabBusy] = useState(false);
   const [labError, setLabError] = useState<string | null>(null);
+  const activeSessionIdRef = useRef<number | null>(null);
+  activeSessionIdRef.current = activeSessionId;
 
   const loadSession = useCallback(async (sessionId: number) => {
     setIsLabLoading(true);
@@ -186,9 +192,10 @@ export function VisualLabProvider({ children }: { children: ReactNode }) {
       ]);
       setCapabilities(caps);
       setSessions(sessList);
+      const currentId = activeSessionIdRef.current;
       const nextId =
-        activeSessionId && sessList.some((s) => s.id === activeSessionId)
-          ? activeSessionId
+        currentId && sessList.some((s) => s.id === currentId)
+          ? currentId
           : (sessList[0]?.id ?? null);
       setActiveSessionId(nextId);
       if (nextId !== null) {
@@ -206,7 +213,7 @@ export function VisualLabProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsLabLoading(false);
     }
-  }, [activeSessionId, activeWarId]);
+  }, [activeWarId]);
 
   useEffect(() => {
     if (MODULE_2_SCREENS.has(activeScreen)) {
@@ -336,11 +343,15 @@ export function VisualLabProvider({ children }: { children: ReactNode }) {
   );
 
   const analyzeVisual = useCallback(
-    async (includeUnclassified = true) => {
+    async (
+      includeUnclassified = true,
+      detectorAdapter: 'auto' | 'opencv_honest' | 'coc_base_rec_yolov8s_apache2' = 'auto'
+    ) => {
       if (activeSessionId === null) return;
       await withBusy(async () => {
         const res = await visualLabApi.analyzeVisualInput(activeSessionId, {
           include_unclassified_proposals: includeUnclassified,
+          detector_adapter: detectorAdapter,
         });
         setLastAnalyzeDisclosure(res.disclosure);
       });

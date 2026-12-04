@@ -82,6 +82,19 @@ export function VisualWarRoomView() {
     void uploadVideo(file);
   }
 
+  function handleProcessVideo() {
+    setLocalError(null);
+    if (!Number.isFinite(sampleFps) || sampleFps < 0.2 || sampleFps > 5.0) {
+      setLocalError('Sample FPS must be between 0.2 and 5.0.');
+      return;
+    }
+    if (!Number.isInteger(maxFrames) || maxFrames < 1 || maxFrames > 24) {
+      setLocalError('Max Frames must be an integer between 1 and 24.');
+      return;
+    }
+    void processVideo(sampleFps, maxFrames).catch(() => {});
+  }
+
   function handleDrop(e: DragEvent<HTMLDivElement>) {
     e.preventDefault();
     setIsDragging(false);
@@ -292,7 +305,7 @@ export function VisualWarRoomView() {
                       <button
                         type="button"
                         disabled={isLabBusy}
-                        onClick={() => void transformScreenshot(activeImage.id, { rotate_degrees: 90 })}
+                        onClick={() => void transformScreenshot(activeImage.id, { rotate_degrees: 90 }).catch(() => {})}
                         className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-[11px] text-slate-200 hover:border-amber-400/60 disabled:opacity-50"
                       >
                         <RotateCw className="h-3 w-3" />
@@ -308,7 +321,7 @@ export function VisualWarRoomView() {
                             crop_y: 0.05,
                             crop_w: 0.78,
                             crop_h: 0.85,
-                          })
+                          }).catch(() => {})
                         }
                         className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-[11px] text-slate-200 hover:border-amber-400/60 disabled:opacity-50"
                       >
@@ -318,7 +331,7 @@ export function VisualWarRoomView() {
                       <button
                         type="button"
                         disabled={isLabBusy}
-                        onClick={() => void analyzeVisual(true)}
+                        onClick={() => void analyzeVisual(true).catch(() => {})}
                         className="inline-flex items-center gap-1.5 rounded-lg border-2 border-emerald-300/70 border-b-4 border-b-emerald-900 bg-gradient-to-b from-emerald-400 to-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow hover:brightness-105 disabled:opacity-50"
                       >
                         <ScanSearch className="h-3.5 w-3.5" />
@@ -421,7 +434,7 @@ export function VisualWarRoomView() {
                     <button
                       type="button"
                       disabled={isLabBusy}
-                      onClick={() => void processVideo(sampleFps, maxFrames)}
+                      onClick={handleProcessVideo}
                       className="rounded-md border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-xs font-medium text-sky-100 hover:bg-sky-500/25 disabled:opacity-50"
                     >
                       Extract &amp; Deduplicate Frames
@@ -430,7 +443,7 @@ export function VisualWarRoomView() {
                       <button
                         type="button"
                         disabled={isLabBusy}
-                        onClick={() => void analyzeVisual(true)}
+                        onClick={() => void analyzeVisual(true).catch(() => {})}
                         className="rounded-md border border-emerald-500/40 bg-emerald-500/20 px-3 py-1.5 text-xs font-medium text-emerald-100 disabled:opacity-50"
                       >
                         Analyze Unique Frames

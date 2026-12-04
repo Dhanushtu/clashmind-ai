@@ -132,20 +132,22 @@ class ScoutVisionAgent:
         include_unclassified_proposals: bool = True,
         max_proposals: int = 24,
         use_multimodal_vision: bool = True,
+        detector_override: BaseBuildingDetector | None = None,
     ) -> dict[str, Any]:
         """Analyze one BGR image frame, returning candidates + vision observations + honest disclosure."""
-        caps = self._detector.get_capabilities()
+        active_detector = detector_override or self._detector
+        caps = active_detector.get_capabilities()
         candidates: list[RawDetectionCandidate] = []
         vision_payload: _GeminiVisionScoutPayload | None = None
         provider_used = "opencv_roi_proposer"
         provider_error: str | None = None
         image_passed_to_model = False
 
-        # 1. Trained ONNX detector takes precedence only when real weights are loaded.
+        # 1. Trained detector (ONNX or Apache-2.0 YOLOv8s) takes precedence only when real weights are active.
         if caps.automatic_model_available:
             provider_used = caps.detector_mode
             image_passed_to_model = True
-            for c in self._detector.detect(
+            for c in active_detector.detect(
                 bgr,
                 include_unclassified_proposals=include_unclassified_proposals,
                 max_proposals=max_proposals,

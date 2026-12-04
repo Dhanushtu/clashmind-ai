@@ -12,7 +12,7 @@ def test_health_endpoint_reports_sqlite_connected(api_client: TestClient) -> Non
     assert body["status"] == "healthy"
     assert body["database_connected"] is True
     assert body["database_dialect"] == "sqlite"
-    assert body["schema_version"] == "2026_12_04_004_module02_multimodal_orchestration"
+    assert body["schema_version"] == "2026_12_05_006_external_integrations_war_predictor"
 
 
 def test_sqlite_foreign_keys_and_migration_table(isolated_db_session: Session) -> None:

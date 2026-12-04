@@ -12,7 +12,11 @@ export function ThreatMapView() {
 
   const threatMap = sessionDetail?.threat_map ?? null;
   const activeMedia = sessionDetail?.active_media?.media_type === 'image' ? sessionDetail.active_media : null;
-  const bgUrl = activeMedia?.image_url ?? sessionDetail?.extracted_frames[0]?.image_url ?? null;
+  const fallbackFrame =
+    sessionDetail?.extracted_frames.find((f) => !f.is_duplicate) ??
+    sessionDetail?.extracted_frames[0] ??
+    null;
+  const bgUrl = activeMedia?.image_url ?? fallbackFrame?.image_url ?? null;
 
   return (
     <div className="space-y-6">

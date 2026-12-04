@@ -58,7 +58,10 @@ describe('ClashMind AI Game-Style UI Transformation & Agent System', () => {
           limitations: [],
         });
       }
-      if (url.includes('/visual-lab/sessions')) return jsonRes([]);
+      if (url.endsWith('/visual-lab/sessions') || url.includes('/visual-lab/sessions?')) return jsonRes([]);
+      if (url.includes('/village-progression/profiles') && (!input || typeof input === 'string')) {
+        return jsonRes([]);
+      }
       return jsonRes({});
     });
   });
@@ -106,7 +109,99 @@ describe('ClashMind AI Game-Style UI Transformation & Agent System', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
-  it('navigates across Citadel Council, Chronicles, Settings, and Module 3 Empty Village Workspace honestly without fake progression data', async () => {
+  it('navigates across Citadel Council, Chronicles, Settings, and Module 3 Village Progression SQLite workspace', async () => {
+    let createdProfile: Record<string, unknown> | null = null;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      const method = init?.method ?? 'GET';
+
+      if (url.endsWith('/health')) return jsonRes(SYNTHETIC_HEALTH);
+      if (url.includes('/intelligence/modules')) {
+        return jsonRes([
+          SYNTHETIC_MODULES[0],
+          { ...SYNTHETIC_MODULES[1], implemented: true, status_note: 'Active Visual Attack Lab' },
+          { ...SYNTHETIC_MODULES[2], implemented: true, status_note: 'Active Module 3' },
+        ]);
+      }
+      if (url.includes('/wars')) return jsonRes([SYNTHETIC_WAR]);
+      if (url.includes('/players')) return jsonRes(SYNTHETIC_PLAYERS);
+      if (url.includes('/targets')) return jsonRes(SYNTHETIC_TARGETS);
+      if (url.includes('/assessments')) return jsonRes(SYNTHETIC_ASSESSMENTS);
+      if (url.includes('/intelligence/report')) return jsonRes(SYNTHETIC_INTEL_REPORT);
+      if (url.includes('/optimizer/history')) return jsonRes([SYNTHETIC_HISTORY_ITEM]);
+      if (url.includes('/optimizer/evaluation')) return jsonRes(SYNTHETIC_REAL_WAR_EVALUATION_TIED);
+      if (url.includes('/visual-lab/sessions')) return jsonRes([]);
+      if (url.endsWith('/village-progression/profiles') && method === 'GET') {
+        return jsonRes(createdProfile ? [createdProfile] : []);
+      }
+      if (url.endsWith('/village-progression/profiles') && method === 'POST') {
+        const body = JSON.parse(String(init?.body ?? '{}'));
+        createdProfile = {
+          id: 1,
+          war_id: body.war_id ?? null,
+          player_id: body.player_id ?? null,
+          player_name: body.player_name,
+          profile_label: body.profile_label ?? null,
+          town_hall: body.town_hall,
+          builders_total: body.builders_total,
+          builder_assignments: [],
+          lab_level: body.lab_level ?? null,
+          current_research: null,
+          gold: body.gold ?? null,
+          elixir: body.elixir ?? null,
+          dark_elixir: body.dark_elixir ?? null,
+          gems: body.gems ?? null,
+          gold_storage_cap: null,
+          elixir_storage_cap: null,
+          dark_elixir_storage_cap: null,
+          hero_levels: {},
+          troop_levels: {},
+          spell_levels: {},
+          siege_levels: {},
+          building_levels: {},
+          magic_items: {},
+          preferred_army: body.preferred_army ?? null,
+          progression_goal: body.progression_goal ?? 'balanced',
+          notes: null,
+          completeness: {
+            is_complete_for_planning: false,
+            completeness_pct: 29,
+            available_builders_count: body.builders_total,
+            busy_builders_count: 0,
+            missing_fields: ['lab_level', 'elixir'],
+            warnings: ['Village setup is partial'],
+          },
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        };
+        return jsonRes(createdProfile, 201);
+      }
+      if (url.endsWith('/village-progression/profiles/1/workspace')) {
+        return jsonRes({
+          profile: createdProfile,
+          linked_war_summary: null,
+          linked_visual_session_summary: null,
+          resource_snapshots: [],
+          upgrade_items: [],
+          latest_plan: null,
+          latest_chief_report: null,
+          latest_orchestration: null,
+          memory_records: [],
+          memory_patterns: {
+            total_records: 0,
+            category_counts: {},
+            verified_outcome_count: 0,
+            ai_proposal_only_count: 0,
+            inferred_preferred_armies: [],
+            repeated_risk_warnings: [],
+            completed_upgrades_count: 0,
+            notes: [],
+          },
+        });
+      }
+      return jsonRes({});
+    });
+
     const user = userEvent.setup();
     render(<App />);
 
@@ -134,20 +229,20 @@ describe('ClashMind AI Game-Style UI Transformation & Agent System', () => {
     );
     expect(screen.getByText('sqlite')).toBeInTheDocument();
 
-    // Navigate to Module 3 Village Progression (must start empty with honest UNAVAILABLE warning)
+    // Navigate to Module 3 Village Progression (honest manual inventory form when no profile exists)
     await user.click(within(nav).getByRole('button', { name: /Village Progression/i }));
     await waitFor(() =>
-      expect(screen.getByText(/Honest Backend Boundary Disclosure/i)).toBeInTheDocument()
+      expect(screen.getByText(/Manual User-Verified Village Inventory/i)).toBeInTheDocument()
     );
-    expect(screen.getByText(/Empty Village Setup/i)).toBeInTheDocument();
 
-    // Enter real user-supplied village info (saved locally in browser)
-    await user.type(screen.getByPlaceholderText('e.g. 16'), '16');
-    await user.type(screen.getByPlaceholderText('e.g. 6'), '6');
-    await user.type(screen.getByPlaceholderText('e.g. 14.5M'), '14.5M');
-    await user.click(screen.getByRole('button', { name: /Save Village Profile/i }));
+    await user.type(screen.getByLabelText(/Player Name \*/i), 'ChiefTitan');
+    await user.clear(screen.getByLabelText(/Town Hall \(1-19\)/i));
+    await user.type(screen.getByLabelText(/Town Hall \(1-19\)/i), '16');
+    await user.type(screen.getByLabelText(/^Gold$/i), '14500000');
+    await user.click(screen.getByRole('button', { name: /Create Village Profile/i }));
 
-    await waitFor(() => expect(screen.getByText('TH16')).toBeInTheDocument());
-    expect(screen.getByText('14.5M')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByText(/Village Citadel Overview — ChiefTitan \(TH16\)/i)).toBeInTheDocument()
+    );
   });
 });

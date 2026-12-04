@@ -1,8 +1,10 @@
 import { Check, CheckCheck, Crosshair, Plus, Trash2 } from 'lucide-react';
-import { useState, type MouseEvent } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { useWarRoom } from '../../app/WarRoomContext';
 import { BattleMapCanvas } from '../../components/game/BattleMapCanvas';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { visualLabApi } from '../../services/api';
+import type { ObservationStatus, SimilarBaseSearchResponse } from '../../types/warRoom';
 import { COC_BUILDING_OPTIONS, useVisualLab } from './VisualLabContext';
 import { VisualLabHeader } from './VisualLabHeader';
 import { VisualProvenanceBadge } from './VisualProvenanceBadge';
@@ -27,7 +29,20 @@ export function ScoutIntelligenceView() {
   const [boxSize, setBoxSize] = useState(0.08);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [editClass, setEditClass] = useState('scattershot');
+  const [editLabel, setEditLabel] = useState('');
+  const [editObsStatus, setEditObsStatus] = useState<ObservationStatus>('CONFIRMED');
+  const [editLevel, setEditLevel] = useState('');
   const [editNotes, setEditNotes] = useState('');
+  const [similarResult, setSimilarResult] = useState<SimilarBaseSearchResponse | null>(null);
+  const [similarBusy, setSimilarBusy] = useState(false);
+
+  const yoloAdapter = capabilities?.available_adapters?.find(
+    (a) => a.adapter_id === 'coc_base_rec_yolov8s_apache2'
+  );
+
+  useEffect(() => {
+    setSelectedId(null);
+  }, [activeSessionId]);
 
   const activeMedia = sessionDetail?.active_media?.media_type === 'image' ? sessionDetail.active_media : null;
   const fallbackFrame = sessionDetail?.extracted_frames.find((f) => !f.is_duplicate) ?? sessionDetail?.extracted_frames[0] ?? null;
@@ -45,16 +60,20 @@ export function ScoutIntelligenceView() {
     const bx = Math.max(0.0, Math.min(0.99 - boxSize, cx - half));
     const by = Math.max(0.0, Math.min(0.99 - boxSize, cy - half));
 
-    await addManualDetection({
-      building_class: newClass,
-      label: newLabel.trim() || undefined,
-      bbox_x: Number(bx.toFixed(4)),
-      bbox_y: Number(by.toFixed(4)),
-      bbox_w: Number(boxSize.toFixed(4)),
-      bbox_h: Number(boxSize.toFixed(4)),
-      notes: 'Placed manually on Scout Intelligence canvas',
-    });
-    setNewLabel('');
+    try {
+      await addManualDetection({
+        building_class: newClass,
+        label: newLabel.trim() || undefined,
+        bbox_x: Number(bx.toFixed(4)),
+        bbox_y: Number(by.toFixed(4)),
+        bbox_w: Number(boxSize.toFixed(4)),
+        bbox_h: Number(boxSize.toFixed(4)),
+        notes: 'Placed manually on Scout Intelligence canvas',
+      });
+      setNewLabel('');
+    } catch {
+      // VisualLabContext captures labError
+    }
   }
 
   return (
@@ -85,10 +104,37 @@ export function ScoutIntelligenceView() {
                 <button
                   type="button"
                   disabled={isLabBusy}
-                  onClick={() => void analyzeVisual(true)}
+                  onClick={() => void analyzeVisual(true, 'opencv_honest')}
                   className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs text-slate-200 hover:border-sky-500/50"
                 >
                   Re-run OpenCV Proposals
+                </button>
+                {yoloAdapter?.available && (
+                  <button
+                    type="button"
+                    disabled={isLabBusy}
+                    onClick={() => void analyzeVisual(true, 'coc_base_rec_yolov8s_apache2')}
+                    className="rounded border border-sky-500/50 bg-sky-500/20 px-2.5 py-1 text-xs text-sky-100 hover:bg-sky-500/30"
+                  >
+                    Run Apache-2.0 YOLOv8s (TH12)
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={isLabBusy || similarBusy}
+                  onClick={async () => {
+                    if (!activeSessionId) return;
+                    setSimilarBusy(true);
+                    try {
+                      const res = await visualLabApi.findSimilarBases(activeSessionId, 5);
+                      setSimilarResult(res);
+                    } finally {
+                      setSimilarBusy(false);
+                    }
+                  }}
+                  className="rounded border border-amber-500/50 bg-amber-500/15 px-2.5 py-1 text-xs text-amber-100 hover:bg-amber-500/25"
+                >
+                  {similarBusy ? 'Matching Layouts...' : 'Find Similar Bases'}
                 </button>
                 <button
                   type="button"
@@ -174,6 +220,9 @@ export function ScoutIntelligenceView() {
                       ev.stopPropagation();
                       setSelectedId(d.id);
                       setEditClass(d.building_class);
+                      setEditLabel(d.label);
+                      setEditObsStatus(d.observation_status ?? 'UNCERTAIN');
+                      setEditLevel(d.estimated_level !== null && d.estimated_level !== undefined ? String(d.estimated_level) : '');
                       setEditNotes(d.notes ?? '');
                     }}
                     style={{
@@ -230,11 +279,37 @@ export function ScoutIntelligenceView() {
                     ))}
                   </select>
                 </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="mb-1 block text-[11px] text-slate-400">Label</label>
+                    <input
+                      type="text"
+                      aria-label="Edit Building Label"
+                      value={editLabel}
+                      onChange={(e) => setEditLabel(e.target.value)}
+                      placeholder="Building label"
+                      className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-100"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] text-slate-400">Est. Level (Optional)</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={25}
+                      aria-label="Edit Estimated Level"
+                      value={editLevel}
+                      onChange={(e) => setEditLevel(e.target.value)}
+                      placeholder="1-25"
+                      className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-mono text-xs text-slate-100"
+                    />
+                  </div>
+                </div>
                 <div className="grid grid-cols-4 gap-1.5 font-mono text-[10px] text-slate-300">
                   <button
                     type="button"
                     onClick={() =>
-                      void updateDetection(selectedDet.id, { bbox_x: Math.max(0, selectedDet.bbox_x - 0.02) })
+                      void updateDetection(selectedDet.id, { bbox_x: Math.max(0, Number((selectedDet.bbox_x - 0.02).toFixed(4))) }).catch(() => {})
                     }
                     className="rounded border border-slate-700 px-2 py-1 hover:border-sky-500"
                   >
@@ -243,7 +318,9 @@ export function ScoutIntelligenceView() {
                   <button
                     type="button"
                     onClick={() =>
-                      void updateDetection(selectedDet.id, { bbox_x: Math.min(0.95, selectedDet.bbox_x + 0.02) })
+                      void updateDetection(selectedDet.id, {
+                        bbox_x: Math.min(Number((1 - selectedDet.bbox_w).toFixed(4)), Number((selectedDet.bbox_x + 0.02).toFixed(4))),
+                      }).catch(() => {})
                     }
                     className="rounded border border-slate-700 px-2 py-1 hover:border-sky-500"
                   >
@@ -252,7 +329,7 @@ export function ScoutIntelligenceView() {
                   <button
                     type="button"
                     onClick={() =>
-                      void updateDetection(selectedDet.id, { bbox_y: Math.max(0, selectedDet.bbox_y - 0.02) })
+                      void updateDetection(selectedDet.id, { bbox_y: Math.max(0, Number((selectedDet.bbox_y - 0.02).toFixed(4))) }).catch(() => {})
                     }
                     className="rounded border border-slate-700 px-2 py-1 hover:border-sky-500"
                   >
@@ -261,7 +338,9 @@ export function ScoutIntelligenceView() {
                   <button
                     type="button"
                     onClick={() =>
-                      void updateDetection(selectedDet.id, { bbox_y: Math.min(0.95, selectedDet.bbox_y + 0.02) })
+                      void updateDetection(selectedDet.id, {
+                        bbox_y: Math.min(Number((1 - selectedDet.bbox_h).toFixed(4)), Number((selectedDet.bbox_y + 0.02).toFixed(4))),
+                      }).catch(() => {})
                     }
                     className="rounded border border-slate-700 px-2 py-1 hover:border-sky-500"
                   >
@@ -276,20 +355,18 @@ export function ScoutIntelligenceView() {
                     placeholder="Optional inspection note"
                     className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200"
                   />
-                  <div className="flex items-center gap-2 rounded border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-[11px] font-mono text-slate-300">
-                    <span>Obs Status:</span>
-                    <StatusBadge
-                      tone={
-                        selectedDet.observation_status === 'CONFIRMED'
-                          ? 'green'
-                          : selectedDet.observation_status === 'PROBABLE'
-                            ? 'blue'
-                            : 'amber'
-                      }
-                    >
-                      {selectedDet.observation_status ?? 'UNCERTAIN'}
-                    </StatusBadge>
-                  </div>
+                  <select
+                    aria-label="Edit Observation Status"
+                    value={editObsStatus}
+                    onChange={(e) => setEditObsStatus(e.target.value as ObservationStatus)}
+                    className="w-full rounded border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-[11px] text-slate-200"
+                  >
+                    <option value="CONFIRMED">Obs: CONFIRMED</option>
+                    <option value="PROBABLE">Obs: PROBABLE</option>
+                    <option value="INFERRED">Obs: INFERRED</option>
+                    <option value="UNCERTAIN">Obs: UNCERTAIN</option>
+                    <option value="OBSCURED">Obs: OBSCURED</option>
+                  </select>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button
@@ -298,9 +375,12 @@ export function ScoutIntelligenceView() {
                     onClick={() =>
                       void updateDetection(selectedDet.id, {
                         building_class: editClass,
+                        label: editLabel.trim() || undefined,
                         verification_status: 'confirmed',
+                        observation_status: editObsStatus === 'UNCERTAIN' ? 'CONFIRMED' : editObsStatus,
+                        estimated_level: editLevel.trim() ? Number(editLevel) : undefined,
                         notes: editNotes || undefined,
-                      })
+                      }).catch(() => {})
                     }
                     className="inline-flex items-center gap-1 rounded border border-emerald-500/50 bg-emerald-500/20 px-3 py-1 text-xs text-emerald-100 disabled:opacity-40"
                   >
@@ -311,7 +391,7 @@ export function ScoutIntelligenceView() {
                     type="button"
                     disabled={isLabBusy}
                     onClick={() => {
-                      void removeDetection(selectedDet.id);
+                      void removeDetection(selectedDet.id).catch(() => {});
                       setSelectedId(null);
                     }}
                     className="inline-flex items-center gap-1 rounded border border-rose-500/40 bg-rose-500/15 px-3 py-1 text-xs text-rose-200"
@@ -373,6 +453,9 @@ export function ScoutIntelligenceView() {
                     onClick={() => {
                       setSelectedId(d.id);
                       setEditClass(d.building_class);
+                      setEditLabel(d.label);
+                      setEditObsStatus(d.observation_status ?? 'UNCERTAIN');
+                      setEditLevel(d.estimated_level !== null && d.estimated_level !== undefined ? String(d.estimated_level) : '');
                       setEditNotes(d.notes ?? '');
                     }}
                     className={`flex cursor-pointer items-center justify-between rounded border px-2.5 py-2 text-xs ${
@@ -448,6 +531,45 @@ export function ScoutIntelligenceView() {
                     ))}
                   </ul>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* Similar-Base Procrustes Retrieval Panel */}
+          {similarResult && (
+            <div className="game-panel-stone space-y-2 p-4 text-xs lg:col-span-12">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="font-game-display font-bold tracking-wider text-amber-200 uppercase">
+                    Similar-Base Layout Retrieval (Hungarian + Procrustes)
+                  </span>
+                  <div className="font-mono text-[10px] text-slate-400">
+                    {similarResult.dataset_provenance} · {similarResult.reference_count} reference layouts
+                  </div>
+                </div>
+                <StatusBadge tone={similarResult.status === 'MATCHED' ? 'green' : 'amber'}>
+                  {similarResult.status}
+                </StatusBadge>
+              </div>
+              {similarResult.matches.length === 0 ? (
+                <p className="text-slate-300">{similarResult.limitations.join(' ')}</p>
+              ) : (
+                <div className="grid gap-2 md:grid-cols-3">
+                  {similarResult.matches.map((m) => (
+                    <div key={m.reference_id} className="rounded border border-slate-700 bg-[#080d1a] p-2.5">
+                      <div className="flex items-center justify-between font-mono text-amber-200">
+                        <span>{m.reference_id}</span>
+                        <span>Sim {(m.similarity_score * 100).toFixed(1)}%</span>
+                      </div>
+                      <div className="mt-1 font-mono text-[10px] text-slate-400">
+                        Matched defenses: {m.matched_defenses_count}/{m.query_mappable_count} · Procrustes disparity: {m.disparity}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="font-mono text-[10px] text-slate-400">
+                {similarResult.limitations.join(' · ')}
               </div>
             </div>
           )}

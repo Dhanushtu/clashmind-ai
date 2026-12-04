@@ -41,13 +41,17 @@ export function CounterfactualLabView() {
   async function handleSimulate(e: FormEvent) {
     e.preventDefault();
     if (!activeStrat) return;
-    await runCounterfactual({
-      baseline_strategy_id: activeStrat.id,
-      scenario_type: scenarioType,
-      troop_name: troopName.trim() || undefined,
-      defense_detection_id: defenseId ? Number(defenseId) : undefined,
-      notes: notes.trim() || undefined,
-    });
+    try {
+      await runCounterfactual({
+        baseline_strategy_id: activeStrat.id,
+        scenario_type: scenarioType,
+        troop_name: troopName.trim() || undefined,
+        defense_detection_id: defenseId ? Number(defenseId) : undefined,
+        notes: notes.trim() || undefined,
+      });
+    } catch {
+      // VisualLabContext records labError
+    }
   }
 
   return (

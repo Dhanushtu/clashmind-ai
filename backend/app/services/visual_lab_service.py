@@ -48,6 +48,7 @@ from app.schemas.visual_lab import (
     ConfirmDetectionsRequest,
     ConfirmedLayoutRead,
     CounterfactualRunRequest,
+    DeployZoneAnalysisRead,
     DetectionCreateRequest,
     DetectionRead,
     DetectionUpdateRequest,
@@ -60,6 +61,8 @@ from app.schemas.visual_lab import (
     OrchestrateRequest,
     ScoutReportRead,
     SiegeEntry,
+    SimilarBaseMatchItem,
+    SimilarBaseSearchResponse,
     SpellEntry,
     StrategyGenerateRequest,
     TacticalStrategyRead,
@@ -76,11 +79,18 @@ from app.schemas.visual_lab import (
     VisualValidationReportRead,
 )
 from app.services.war_service import resolve_war
+from app.vision.coc_yolov8_adapter import (
+    CocBaseRecognitionYoloAdapter,
+    get_audited_detector_registry,
+)
+from app.vision.deploy_zone_adapter import DeployZoneSegmentationAdapter
 from app.vision.detector import (
+    HonestOpenCVScoutDetector,
     RawDetectionCandidate,
     build_building_detector,
     suppress_duplicate_detections,
 )
+from app.vision.similar_base_matcher import SimilarBaseProcrustesMatcher
 from app.vision.storage import LocalVisualStorage
 
 
@@ -378,6 +388,8 @@ class VisualLabService:
         self.counterfactual_engine = VisualCounterfactualEngine()
         self.blueprint_builder = AttackBlueprintBuilder()
         self.live_engine = LiveCalloutEngine(self.storage)
+        self.similar_base_matcher = SimilarBaseProcrustesMatcher()
+        self.deploy_zone_adapter = DeployZoneSegmentationAdapter()
 
     def _get_session_or_404(self, db: Session, session_id: int) -> VisualSession:
         session = db.get(VisualSession, session_id)
@@ -395,7 +407,22 @@ class VisualLabService:
             model_license=caps.model_license,
             supported_classes=caps.supported_classes,
             limitations=caps.limitations,
+            available_adapters=get_audited_detector_registry(),
+            deploy_zone_status=self.deploy_zone_adapter.get_status(),
         )
+
+    def _resolve_detector_for_request(self, adapter_name: str):
+        if adapter_name == "opencv_honest":
+            return HonestOpenCVScoutDetector()
+        if adapter_name == "coc_base_rec_yolov8s_apache2":
+            adapter = CocBaseRecognitionYoloAdapter()
+            avail, reason = adapter.is_available()
+            if not avail:
+                raise DomainValidationError(
+                    f"Requested Apache-2.0 YOLOv8s detector adapter is unavailable: {reason}"
+                )
+            return adapter
+        return self.detector
 
     def create_session(self, db: Session, payload: VisualSessionCreate) -> VisualSessionSummary:
         war = resolve_war(db, payload.war_id)
@@ -698,6 +725,16 @@ class VisualLabService:
             raw_bytes=raw_bytes,
             original_filename=original_filename,
         )
+        prior_videos = db.scalars(
+            select(UploadedMediaAsset).where(
+                UploadedMediaAsset.session_id == session.id,
+                UploadedMediaAsset.media_type == "video",
+                UploadedMediaAsset.is_active.is_(True),
+            )
+        ).all()
+        for prev in prior_videos:
+            prev.is_active = False
+
         asset = UploadedMediaAsset(
             session_id=session.id,
             war_id=session.war_id,
@@ -720,6 +757,7 @@ class VisualLabService:
         )
         db.add(asset)
         db.flush()
+        session.active_media_id = asset.id
         session.input_mode = "video"
         session.status = "media_uploaded"
         db.commit()
@@ -920,10 +958,24 @@ class VisualLabService:
         if asset is None:
             raise DomainValidationError("Upload a screenshot or video first before running Scout analysis.")
 
+        selected_detector = self._resolve_detector_for_request(payload.detector_adapter)
+        sel_caps = selected_detector.get_capabilities()
         caps = self.get_capabilities()
+        if payload.detector_adapter != "auto":
+            caps = DetectorCapabilitiesRead(
+                detector_mode=sel_caps.detector_mode,
+                automatic_model_available=sel_caps.automatic_model_available,
+                model_name=sel_caps.model_name,
+                model_source=sel_caps.model_source,
+                model_license=sel_caps.model_license,
+                supported_classes=sel_caps.supported_classes,
+                limitations=sel_caps.limitations,
+                available_adapters=caps.available_adapters,
+                deploy_zone_status=caps.deploy_zone_status,
+            )
         annotated_candidates: list[tuple[RawDetectionCandidate, int | None, float | None]] = []
         vision_payload: dict[str, Any] | None = None
-        provider_used = "opencv_roi_proposer"
+        provider_used = caps.detector_mode
         provider_error: str | None = None
         image_passed = False
         frame_sources: list[dict[str, Any]] = []
@@ -935,6 +987,7 @@ class VisualLabService:
                 include_unclassified_proposals=payload.include_unclassified_proposals,
                 max_proposals=payload.max_proposals,
                 use_multimodal_vision=payload.use_multimodal_vision,
+                detector_override=selected_detector,
             )
             vision_payload = result["vision_payload"]
             provider_used = result["provider_used"]
@@ -962,6 +1015,7 @@ class VisualLabService:
                     include_unclassified_proposals=payload.include_unclassified_proposals,
                     max_proposals=payload.max_proposals,
                     use_multimodal_vision=payload.use_multimodal_vision,
+                    detector_override=selected_detector,
                 )
                 if vision_payload is None and res["vision_payload"] is not None:
                     vision_payload = res["vision_payload"]
@@ -1173,7 +1227,7 @@ class VisualLabService:
 
         if payload.building_class is not None:
             det.building_class = payload.building_class
-            if payload.label is None:
+            if payload.label is None or not payload.label.strip():
                 det.label = payload.building_class.replace("_", " ").title()
         if payload.label is not None and payload.label.strip():
             det.label = payload.label.strip()
@@ -1253,7 +1307,13 @@ class VisualLabService:
                     f"Cannot confirm detection id={d.id} while building_class is still 'unclassified_structure'."
                 )
             d.verification_status = "confirmed"
+            d.observation_status = "CONFIRMED"
             confirmed_rows.append(d)
+
+        if not confirmed_rows:
+            raise DomainValidationError(
+                "No classified building detections available to confirm. Label or add at least one building first."
+            )
 
         prev_layout = db.scalar(
             select(ConfirmedBaseLayout)
@@ -1282,6 +1342,15 @@ class VisualLabService:
         )
         db.add(snapshot)
         session.status = "detections_confirmed"
+        db.flush()
+        self._save_scout_report(
+            db,
+            session=session,
+            media_asset_id=session.active_media_id,
+            report_dict=self.scout_agent.build_scout_report(
+                detections=dets, provider_used="user_verified+scout"
+            ),
+        )
         db.commit()
         db.refresh(snapshot)
         return ConfirmedLayoutRead(
@@ -1704,6 +1773,117 @@ class VisualLabService:
         db.refresh(row)
         return _build_counterfactual_read(row)
 
+    def find_similar_bases(
+        self,
+        db: Session,
+        session_id: int,
+        *,
+        top_k: int = 5,
+    ) -> SimilarBaseSearchResponse:
+        self._get_session_or_404(db, session_id)
+        dets = db.scalars(
+            select(BaseDetection)
+            .where(
+                BaseDetection.session_id == session_id,
+                BaseDetection.verification_status != "rejected",
+            )
+            .order_by(BaseDetection.id.asc())
+        ).all()
+        confirmed = [d for d in dets if d.verification_status == "confirmed"]
+        source_dets = confirmed if confirmed else dets
+        res = self.similar_base_matcher.find_similar_bases(
+            [
+                {
+                    "building_class": d.building_class,
+                    "center_x": d.center_x,
+                    "center_y": d.center_y,
+                }
+                for d in source_dets
+            ],
+            top_k=top_k,
+        )
+        return SimilarBaseSearchResponse(
+            session_id=session_id,
+            status=str(res["status"]),
+            dataset_provenance=str(res["dataset_provenance"]),
+            reference_count=int(res["reference_count"]),
+            query_mappable_count=int(res.get("query_mappable_count", 0)),
+            matches=[SimilarBaseMatchItem(**m) for m in res.get("matches", [])],
+            limitations=list(res.get("limitations", [])),
+        )
+
+    def analyze_deploy_zone(
+        self,
+        db: Session,
+        session_id: int,
+    ) -> DeployZoneAnalysisRead:
+        session = self._get_session_or_404(db, session_id)
+        adapter_status = self.deploy_zone_adapter.get_status()
+        dets = db.scalars(
+            select(BaseDetection)
+            .where(
+                BaseDetection.session_id == session_id,
+                BaseDetection.verification_status != "rejected",
+            )
+            .order_by(BaseDetection.id.asc())
+        ).all()
+        latest_strat = db.scalar(
+            select(TacticalStrategy)
+            .where(TacticalStrategy.session_id == session_id)
+            .order_by(TacticalStrategy.id.desc())
+        )
+        markers: list[tuple[float, float]] = []
+        if latest_strat is not None:
+            entry = dict(latest_strat.entry_point_json or {})
+            if entry.get("x") is not None and entry.get("y") is not None:
+                markers.append((float(entry["x"]), float(entry["y"])))
+            for pt in (latest_strat.main_route_json or [])[:1]:
+                if pt.get("x") is not None and pt.get("y") is not None:
+                    markers.append((float(pt["x"]), float(pt["y"])))
+
+        if adapter_status.get("model_available") and session.active_media_id is not None:
+            asset = db.get(UploadedMediaAsset, session.active_media_id)
+            if asset is not None and asset.media_type == "image":
+                bgr = self.storage.decode_image_path(asset.stored_relative_path)
+                dz = self.deploy_zone_adapter.analyze_image_onnx(bgr)
+                return DeployZoneAnalysisRead(
+                    session_id=session_id,
+                    adapter_status=adapter_status,
+                    mode=str(dz["mode"]),
+                    provenance_tag=dz["provenance_tag"],
+                    no_deploy_coverage_pct=dz.get("no_deploy_coverage_pct"),
+                    deployable_coverage_pct=dz.get("deployable_coverage_pct"),
+                    no_deploy_polygons=list(dz.get("no_deploy_polygons", [])),
+                    deployable_markers_check=[],
+                    warnings=list(dz.get("warnings", [])),
+                )
+
+        confirmed_or_mapped = [d for d in dets if d.verification_status == "confirmed"] or dets
+        dz = self.deploy_zone_adapter.estimate_from_confirmed_buildings(
+            [
+                {
+                    "building_class": d.building_class,
+                    "bbox_x": d.bbox_x,
+                    "bbox_y": d.bbox_y,
+                    "bbox_w": d.bbox_w,
+                    "bbox_h": d.bbox_h,
+                }
+                for d in confirmed_or_mapped
+            ],
+            marker_points=markers,
+        )
+        return DeployZoneAnalysisRead(
+            session_id=session_id,
+            adapter_status=adapter_status,
+            mode=str(dz["mode"]),
+            provenance_tag=dz["provenance_tag"],
+            no_deploy_coverage_pct=dz.get("no_deploy_coverage_pct"),
+            deployable_coverage_pct=dz.get("deployable_coverage_pct"),
+            no_deploy_polygons=list(dz.get("no_deploy_polygons", [])),
+            deployable_markers_check=list(dz.get("deployable_markers_check", [])),
+            warnings=list(dz.get("warnings", [])),
+        )
+
     def build_and_save_blueprint(
         self,
         db: Session,
@@ -1743,12 +1923,30 @@ class VisualLabService:
                     .order_by(VisualValidationReport.id.desc())
                 )
 
+        dz_markers: list[tuple[float, float]] = []
+        entry_pt = dict(strat.entry_point_json or {})
+        if entry_pt.get("x") is not None and entry_pt.get("y") is not None:
+            dz_markers.append((float(entry_pt["x"]), float(entry_pt["y"])))
+        deploy_zone = self.deploy_zone_adapter.estimate_from_confirmed_buildings(
+            [
+                {
+                    "building_class": d.building_class,
+                    "bbox_x": d.bbox_x,
+                    "bbox_y": d.bbox_y,
+                    "bbox_w": d.bbox_w,
+                    "bbox_h": d.bbox_h,
+                }
+                for d in dets
+            ],
+            marker_points=dz_markers,
+        )
         layers = self.blueprint_builder.build_layers(
             detections=dets,
             threat_map=threat_dict,
             strategy=strat,
             red_team_findings=findings,
             validation_report=val_report,
+            deploy_zone=deploy_zone,
         )
         prev_bp = db.scalar(
             select(AttackBlueprint)
@@ -1820,6 +2018,7 @@ class VisualLabService:
             detections=dets,
             threat_map=threat_dict,
         )
+        ev["frame_metrics"]["deploy_zone_mode"] = self.deploy_zone_adapter.get_status()["mode"]
         row = LiveCalloutEvent(
             session_id=session.id,
             strategy_id=strat.id if strat else None,

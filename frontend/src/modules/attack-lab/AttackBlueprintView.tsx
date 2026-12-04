@@ -30,6 +30,7 @@ export function AttackBlueprintView() {
     spellMarkers: true,
     heroAndSiege: true,
     riskIndicators: true,
+    deployZone: true,
   });
   const [selectedStageOrder, setSelectedStageOrder] = useState<number | null>(null);
   const [inspectedEvidence, setInspectedEvidence] = useState<{
@@ -41,8 +42,15 @@ export function AttackBlueprintView() {
   const strategies = sessionDetail?.strategies ?? [];
   const activeStratId = selectedStrategyId ?? strategies[0]?.id ?? null;
   const blueprint = sessionDetail?.latest_blueprint;
+  const blueprintMatchesSelected = Boolean(
+    blueprint && activeStratId && blueprint.strategy_id === activeStratId
+  );
   const activeMedia = sessionDetail?.active_media?.media_type === 'image' ? sessionDetail.active_media : null;
-  const bgUrl = activeMedia?.image_url ?? sessionDetail?.extracted_frames[0]?.image_url ?? null;
+  const fallbackFrame =
+    sessionDetail?.extracted_frames.find((f) => !f.is_duplicate) ??
+    sessionDetail?.extracted_frames[0] ??
+    null;
+  const bgUrl = activeMedia?.image_url ?? fallbackFrame?.image_url ?? null;
 
   function handleMouseDown(e: MouseEvent<HTMLDivElement>) {
     setDragOrigin({ x: e.clientX - pan.x, y: e.clientY - pan.y });
@@ -78,7 +86,7 @@ export function AttackBlueprintView() {
                 onChange={(e) => {
                   const sid = Number(e.target.value);
                   setSelectedStrategyId(sid);
-                  void refreshBlueprint(sid);
+                  void refreshBlueprint(sid).catch(() => {});
                 }}
                 className="rounded border border-slate-700 bg-[#080d1a] px-3 py-1.5 text-xs text-slate-100"
               >
@@ -91,7 +99,7 @@ export function AttackBlueprintView() {
               <button
                 type="button"
                 disabled={isLabBusy || !activeStratId}
-                onClick={() => void refreshBlueprint(activeStratId ?? undefined)}
+                onClick={() => void refreshBlueprint(activeStratId ?? undefined).catch(() => {})}
                 className="inline-flex items-center gap-1.5 rounded-lg border-2 border-amber-300/80 border-b-4 border-b-amber-800 bg-gradient-to-b from-amber-300 via-amber-400 to-amber-600 px-3.5 py-1.5 font-game-display text-xs font-bold tracking-wider text-amber-950 uppercase shadow hover:brightness-105 disabled:opacity-40"
               >
                 <Map className="h-3.5 w-3.5" />
@@ -164,6 +172,22 @@ export function AttackBlueprintView() {
             </div>
           </div>
 
+          {blueprint && !blueprintMatchesSelected && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-xs text-amber-200">
+              <span>
+                Displayed blueprint belongs to Strategy #{blueprint.strategy_id}, while Strategy #{activeStratId} is selected.
+              </span>
+              <button
+                type="button"
+                disabled={isLabBusy || !activeStratId}
+                onClick={() => void refreshBlueprint(activeStratId ?? undefined).catch(() => {})}
+                className="rounded border border-amber-400/50 bg-amber-500/20 px-2.5 py-1 font-mono text-[11px] text-amber-100 hover:bg-amber-500/30"
+              >
+                Render Blueprint for #{activeStratId}
+              </button>
+            </div>
+          )}
+
           {!blueprint ? (
             <div className="rounded-lg border border-dashed border-slate-700 p-8 text-center text-xs text-slate-400">
               Click &ldquo;Render / Refresh Blueprint&rdquo; to assemble interactive map layers.
@@ -194,6 +218,19 @@ export function AttackBlueprintView() {
                           <path d="M0,0 L0,6 L6,3 z" fill="#38bdf8" />
                         </marker>
                       </defs>
+
+                      {/* Deploy-zone provisional / ONNX boundary perimeter */}
+                      {layersVisible.deployZone &&
+                        (blueprint.layers.deploy_zone?.no_deploy_polygons ?? []).map((poly, pidx) => (
+                          <polygon
+                            key={`dz-${pidx}`}
+                            points={poly.map((pt) => `${pt[0] * 1000},${pt[1] * 1000}`).join(' ')}
+                            fill="rgba(239, 68, 68, 0.05)"
+                            stroke="rgba(248, 113, 113, 0.65)"
+                            strokeWidth="2"
+                            strokeDasharray="4 4"
+                          />
+                        ))}
 
                       {/* Defense coverage */}
                       {layersVisible.threatCoverage &&
@@ -523,6 +560,7 @@ export function AttackBlueprintView() {
                       ['spellMarkers', 'Ordered Spell Markers'],
                       ['heroAndSiege', 'Hero Deploy & Siege Path'],
                       ['riskIndicators', 'Red Team Risk Hotspots'],
+                      ['deployZone', 'Deploy-Zone Boundary Estimate'],
                     ] as const
                   ).map(([key, label]) => (
                     <label key={key} className="flex items-center gap-2 text-xs text-slate-300">
@@ -559,6 +597,12 @@ export function AttackBlueprintView() {
 
                 <div className="game-panel-parchment space-y-1.5 p-4 text-[11px] text-amber-950">
                   <div className="font-game-display font-bold text-amber-950 uppercase">Provenance Legend</div>
+                  {blueprint.layers.deploy_zone && (
+                    <div className="rounded border border-amber-900/30 bg-white/50 p-2 text-[10px]">
+                      <strong>Deploy Zone ({blueprint.layers.deploy_zone.mode}):</strong>{' '}
+                      {(blueprint.layers.deploy_zone.warnings ?? []).join(' ') || 'Derived deployable perimeter active.'}
+                    </div>
+                  )}
                   {Object.entries(blueprint.layers.visual_legend).map(([k, v]) => (
                     <div key={k}>
                       <span className="font-mono font-semibold text-amber-900">{k}:</span> {v}

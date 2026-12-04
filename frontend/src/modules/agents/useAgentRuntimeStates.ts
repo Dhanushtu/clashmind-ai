@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useWarRoom } from '../../app/WarRoomContext';
 import { useVisualLab } from '../attack-lab/VisualLabContext';
+import { useModule3 } from '../village-progression/Module3Context';
 import {
   AGENT_ROSTER,
   type AgentId,
@@ -26,6 +27,12 @@ export function useAgentRuntimeStates(): {
   } = useWarRoom();
 
   const { sessions, sessionDetail, isLabBusy, labError } = useVisualLab();
+  const {
+    profiles: m3Profiles,
+    workspace: m3Workspace,
+    isMutating: m3Mutating,
+    errorMessage: m3Error,
+  } = useModule3();
 
   return useMemo(() => {
     const dbOnline = Boolean(health?.database_connected);
@@ -294,32 +301,91 @@ export function useAgentRuntimeStates(): {
           };
         }
 
-        case 'economy':
+        case 'economy': {
+          if (!mod3Implemented) {
+            return {
+              profile,
+              status: 'UNAVAILABLE',
+              statusReason:
+                'Module 3 progression backend API is UNAVAILABLE in this environment.',
+              latestOutput: null,
+              lastUpdatedAt: null,
+              errorDetail: null,
+            };
+          }
+          if (m3Mutating) {
+            return {
+              profile,
+              status: 'WORKING',
+              statusReason: 'Computing non-overlapping builder, Lab, and 7-day blueprint...',
+              latestOutput: m3Workspace?.latest_plan?.economy_summary ?? null,
+              lastUpdatedAt: m3Workspace?.latest_plan?.created_at ?? null,
+              errorDetail: m3Error,
+            };
+          }
+          if (m3Workspace?.latest_plan) {
+            return {
+              profile,
+              status: 'COMPLETED',
+              statusReason: m3Workspace.latest_plan.is_provisional
+                ? 'Provisional 7-day Village Progression plan generated (missing timers/costs flagged).'
+                : 'Verified 7-day Village Progression blueprint active.',
+              latestOutput: m3Workspace.latest_plan.economy_summary,
+              lastUpdatedAt: m3Workspace.latest_plan.created_at,
+              errorDetail: m3Error,
+            };
+          }
           return {
             profile,
-            status: mod3Implemented ? 'COMPLETED' : 'UNAVAILABLE',
-            statusReason: mod3Implemented
-              ? 'Module 3 progression planner active.'
-              : 'Module 3 progression backend API is UNAVAILABLE (Sprint 03 contract boundary; client-side workspace accepts user input only).',
+            status: 'IDLE',
+            statusReason:
+              m3Profiles.length > 0
+                ? `${m3Profiles.length} Village Profile(s) saved; run Economy Planner to generate 7-day blueprint.`
+                : 'Module 3 Economy Agent online; create a Village Profile to start scheduling.',
             latestOutput: null,
-            lastUpdatedAt: null,
-            errorDetail: null,
+            lastUpdatedAt: m3Profiles[0]?.updated_at ?? null,
+            errorDetail: m3Error,
           };
+        }
 
-        case 'memory':
+        case 'memory': {
+          if (!mod3Implemented) {
+            return {
+              profile,
+              status: 'UNAVAILABLE',
+              statusReason: `Module 3 semantic memory API unavailable; ${history.length} War run(s) & ${sessions.length} Visual session(s) persisted.`,
+              latestOutput: null,
+              lastUpdatedAt: history[0]?.created_at ?? null,
+              errorDetail: null,
+            };
+          }
+          const patterns = m3Workspace?.memory_patterns;
+          if (patterns && patterns.total_records > 0) {
+            return {
+              profile,
+              status: 'COMPLETED',
+              statusReason: `Indexed ${patterns.total_records} structured memories (${patterns.verified_outcome_count} confirmed outcomes vs ${patterns.ai_proposal_only_count} AI proposals).`,
+              latestOutput:
+                patterns.inferred_preferred_armies.length > 0
+                  ? `Preferred armies: ${patterns.inferred_preferred_armies.join(', ')}`
+                  : `${patterns.total_records} records persisted across 9 Memory categories.`,
+              lastUpdatedAt: m3Workspace?.memory_records[0]?.updated_at ?? null,
+              errorDetail: m3Error,
+            };
+          }
           return {
             profile,
-            status: mod3Implemented ? 'COMPLETED' : 'UNAVAILABLE',
-            statusReason: mod3Implemented
-              ? 'War memory index synced.'
-              : `Module 3 semantic memory API not connected; ${history.length} War run(s) & ${sessions.length} Visual session(s) persisted in SQLite.`,
+            status: 'IDLE',
+            statusReason:
+              'Module 3 Memory Agent online; sync Modules 1, 2 & 3 or record War outcomes across 9 categories.',
             latestOutput:
               history.length > 0 || sessions.length > 0
-                ? `${history.length} optimization run(s) & ${sessions.length} visual scan(s) archived in SQLite.`
+                ? `${history.length} optimization run(s) & ${sessions.length} visual scan(s) ready to sync.`
                 : null,
             lastUpdatedAt: history[0]?.created_at ?? null,
-            errorDetail: null,
+            errorDetail: m3Error,
           };
+        }
 
         case 'chief_reviewer': {
           if (!dbOnline) {
@@ -332,18 +398,19 @@ export function useAgentRuntimeStates(): {
               errorDetail: errorMessage,
             };
           }
-          if (isOptimizing || isLabBusy || isLoading) {
+          if (isOptimizing || isLabBusy || isLoading || m3Mutating) {
             return {
               profile,
               status: 'WORKING',
-              statusReason: 'Coordinating active backend agent execution...',
+              statusReason: 'Coordinating active backend agent execution across Modules 1–3...',
               latestOutput: null,
               lastUpdatedAt: null,
               errorDetail: null,
             };
           }
           const latestVal = sessionDetail?.validation_reports[0] ?? null;
-          if (latestVal || latestHistoryRun || intelligenceReport) {
+          const latestChief = m3Workspace?.latest_chief_report ?? null;
+          if (latestChief || latestVal || latestHistoryRun || intelligenceReport) {
             const parts: string[] = [];
             if (intelligenceReport) {
               parts.push(
@@ -356,14 +423,24 @@ export function useAgentRuntimeStates(): {
             if (latestVal) {
               parts.push(`Blueprint Validator ${latestVal.status}`);
             }
+            if (latestChief) {
+              parts.push(`Chief ${latestChief.overall_verdict}`);
+            }
             return {
               profile,
               status: 'COMPLETED',
-              statusReason:
-                'Supervising Module 1 & Module 2 outputs (Module 3 Economy/Memory backend offline).',
+              statusReason: latestChief
+                ? latestChief.executive_summary
+                : mod3Implemented
+                  ? 'Supervising Module 1, Module 2 & Module 3 backend agents.'
+                  : 'Supervising Module 1 & Module 2 outputs.',
               latestOutput: parts.join(' · '),
-              lastUpdatedAt: latestVal?.created_at ?? latestHistoryRun?.created_at ?? null,
-              errorDetail: null,
+              lastUpdatedAt:
+                latestChief?.created_at ??
+                latestVal?.created_at ??
+                latestHistoryRun?.created_at ??
+                null,
+              errorDetail: m3Error,
             };
           }
           return {
@@ -372,7 +449,7 @@ export function useAgentRuntimeStates(): {
             statusReason: 'Council ready in War Citadel.',
             latestOutput: null,
             lastUpdatedAt: null,
-            errorDetail: null,
+            errorDetail: m3Error,
           };
         }
       }
@@ -399,6 +476,10 @@ export function useAgentRuntimeStates(): {
     isOptimizing,
     labError,
     latestRun,
+    m3Error,
+    m3Mutating,
+    m3Profiles,
+    m3Workspace,
     moduleStatuses,
     sessionDetail,
     sessions.length,

@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from typing import Any, Sequence
 
+from app.domain.coc_game_data import get_game_data_registry
 from app.domain.coc_mechanics import SPELL_HOUSING_SPACE, TROOP_HOUSING_SPACE
 from app.models.visual_lab import (
     ArmyConfiguration,
@@ -62,7 +63,11 @@ class VisualStrategyValidator:
             blocking_errors.append("Cross-war or cross-session contamination detected.")
 
         # 2. Troop availability, quantities, and housing capacity.
-        avail_troops = {str(t.get("name", "")).strip().lower(): int(t.get("quantity", 0)) for t in (army.troops_json or [])}
+        avail_troops: dict[str, int] = {}
+        for t in army.troops_json or []:
+            low_name = str(t.get("name", "")).strip().lower()
+            if low_name:
+                avail_troops[low_name] = avail_troops.get(low_name, 0) + int(t.get("quantity", 0))
         rec_troops = list((strategy.recommended_army_json or {}).get("troops", []))
         troop_errors: list[str] = []
         used_housing = 0
@@ -82,7 +87,11 @@ class VisualStrategyValidator:
             if spec:
                 used_housing += spec[0] * qty
             else:
-                warnings.append(f"Unverified housing weight for custom troop {name!r}.")
+                gd_troop = get_game_data_registry().lookup(name, group="troops")
+                if gd_troop and gd_troop.get("housingSpace") is not None:
+                    used_housing += int(gd_troop["housingSpace"]) * qty
+                else:
+                    warnings.append(f"Unverified housing weight for custom troop {name!r}.")
 
         if used_housing > army.troop_capacity_limit:
             troop_errors.append(
@@ -107,7 +116,11 @@ class VisualStrategyValidator:
             blocking_errors.append("Strategy recommends zero troops.")
 
         # 3. Spell availability & capacity.
-        avail_spells = {str(s.get("name", "")).strip().lower(): int(s.get("quantity", 0)) for s in (army.spells_json or [])}
+        avail_spells: dict[str, int] = {}
+        for s in army.spells_json or []:
+            low_name = str(s.get("name", "")).strip().lower()
+            if low_name:
+                avail_spells[low_name] = avail_spells.get(low_name, 0) + int(s.get("quantity", 0))
         rec_spells = list((strategy.recommended_army_json or {}).get("spells", []))
         spell_errors: list[str] = []
         used_spell_space = 0
@@ -117,11 +130,17 @@ class VisualStrategyValidator:
             low = name.lower()
             if low not in avail_spells:
                 spell_errors.append(f"Recommended spell {name!r} is missing from player's supplied spell inventory.")
+            elif qty <= 0:
+                spell_errors.append(f"Recommended spell {name!r} has invalid non-positive quantity {qty}.")
             elif qty > avail_spells[low]:
                 spell_errors.append(f"Recommended spell {name!r} qty ({qty}) exceeds available ({avail_spells[low]}).")
             cost = SPELL_HOUSING_SPACE.get(low)
             if cost:
                 used_spell_space += cost * qty
+            else:
+                gd_spell = get_game_data_registry().lookup(name, group="spells")
+                if gd_spell and gd_spell.get("housingSpace") is not None:
+                    used_spell_space += int(gd_spell["housingSpace"]) * qty
 
         if used_spell_space > army.spell_capacity_limit:
             spell_errors.append(
@@ -275,6 +294,33 @@ class VisualStrategyValidator:
         for f in red_team_findings:
             if f.rejects_strategy:
                 warnings.append(f"Red Team critical challenge open: {f.finding_code} ({f.mitigation})")
+
+        # 10. Optional MIT Game-Data Town Hall limit cross-check when player_town_hall provided.
+        if army.player_town_hall is not None:
+            gd_check = get_game_data_registry().validate_army_composition(
+                troops=army.troops_json or [],
+                spells=army.spells_json or [],
+                sieges=army.siege_machines_json or [],
+                town_hall=army.player_town_hall,
+            )
+            gd_warns = list(gd_check.get("town_hall_warnings") or [])
+            for w in gd_warns:
+                if "exceeds TH" in w:
+                    blocking_errors.append(w)
+                elif w not in warnings:
+                    warnings.append(w)
+            checks.append(
+                {
+                    "check_name": "mit_game_data_th_limits",
+                    "passed": not any("exceeds TH" in w for w in gd_warns),
+                    "severity": "error" if any("exceeds TH" in w for w in gd_warns) else ("warning" if gd_warns else "info"),
+                    "message": (
+                        f"Validated against MIT clash-of-clans-data limits for TH{army.player_town_hall}."
+                        if not gd_warns
+                        else "; ".join(gd_warns)
+                    ),
+                }
+            )
 
         checks.append(
             {

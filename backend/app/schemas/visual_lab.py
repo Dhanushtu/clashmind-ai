@@ -114,6 +114,7 @@ class AnalyzeVisualRequest(BaseModel):
     include_unclassified_proposals: bool = True
     max_proposals: int = Field(default=16, ge=1, le=40)
     use_multimodal_vision: bool = True
+    detector_adapter: Literal["auto", "opencv_honest", "coc_base_rec_yolov8s_apache2"] = "auto"
 
 
 class ImageTransformRequest(BaseModel):
@@ -143,6 +144,40 @@ class DetectorCapabilitiesRead(BaseModel):
     model_license: str
     supported_classes: list[str]
     limitations: list[str]
+    available_adapters: list[dict[str, Any]] = Field(default_factory=list)
+    deploy_zone_status: dict[str, Any] = Field(default_factory=dict)
+
+
+class SimilarBaseMatchItem(BaseModel):
+    reference_id: str
+    disparity: float
+    similarity_score: float
+    matched_defenses_count: int
+    query_mappable_count: int
+    total_reference_objects: int
+    youtube_link: str | None = None
+
+
+class SimilarBaseSearchResponse(BaseModel):
+    session_id: int
+    status: str
+    dataset_provenance: str
+    reference_count: int
+    query_mappable_count: int = 0
+    matches: list[SimilarBaseMatchItem]
+    limitations: list[str]
+
+
+class DeployZoneAnalysisRead(BaseModel):
+    session_id: int
+    adapter_status: dict[str, Any]
+    mode: str
+    provenance_tag: ProvenanceTag
+    no_deploy_coverage_pct: float | None = None
+    deployable_coverage_pct: float | None = None
+    no_deploy_polygons: list[list[list[float]]] = Field(default_factory=list)
+    deployable_markers_check: list[dict[str, Any]] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
 
 
 class DetectionRead(BaseModel):

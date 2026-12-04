@@ -2,10 +2,12 @@ import { ScrollText } from 'lucide-react';
 import { useWarRoom } from '../../app/WarRoomContext';
 import { ParchmentPanel } from '../../components/game/GamePanels';
 import { useVisualLab } from '../attack-lab/VisualLabContext';
+import { useModule3 } from '../village-progression/Module3Context';
 
 export function AgentActivityPanel() {
   const { intelligenceReport, latestRun, history, errorMessage } = useWarRoom();
   const { sessions, sessionDetail } = useVisualLab();
+  const { profiles, workspace } = useModule3();
 
   const items: Array<{ time: string; actor: string; message: string; badge: string }> = [];
 
@@ -60,13 +62,27 @@ export function AgentActivityPanel() {
     });
   }
 
-  items.push({
-    time: 'Contract',
-    actor: 'Economy & Chief Reviewer',
-    message:
-      'Module 3 progression backend endpoints are unavailable in this sprint; local Village Planner records user-entered queues only.',
-    badge: 'MODULE 3',
-  });
+  if (workspace?.latest_plan || workspace?.latest_chief_report || profiles.length > 0) {
+    const profileName = workspace?.profile.player_name ?? profiles[0]?.player_name ?? 'Village';
+    const memCount = workspace?.memory_patterns.total_records ?? 0;
+    const verdict = workspace?.latest_chief_report?.overall_verdict ?? 'PENDING_REVIEW';
+    items.push({
+      time: workspace?.latest_chief_report
+        ? new Date(workspace.latest_chief_report.created_at).toLocaleTimeString()
+        : 'Synced',
+      actor: 'Economy, Memory & Chief Reviewer',
+      message: `${profiles.length} Village Profile(s) active (${profileName}) · ${memCount} Memory record(s) indexed · Chief Verdict: ${verdict}.`,
+      badge: 'MODULE 3',
+    });
+  } else {
+    items.push({
+      time: 'Ready',
+      actor: 'Economy, Memory & Chief Reviewer',
+      message:
+        'Module 3 SQLite backend connected. Create a Village Profile in Village Progression to launch 7-day planning and Chief cross-module review.',
+      badge: 'MODULE 3',
+    });
+  }
 
   if (errorMessage) {
     items.push({

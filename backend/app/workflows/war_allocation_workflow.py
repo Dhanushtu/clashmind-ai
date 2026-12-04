@@ -63,8 +63,12 @@ def get_module_architecture_status() -> list[ModuleBoundaryStatus]:
         ModuleBoundaryStatus(
             module_id="module_3",
             name="Chief Command & Village Progression",
-            implemented=False,
-            status_note="Interface boundary defined; Economy/Memory/Chief Reviewer agents planned for Sprint 03.",
+            implemented=True,
+            status_note=(
+                "Implemented in Module 3: Village Profile & Economy Inventory, Conflict-Free Builder/Lab/Hero "
+                "Scheduler, Owned-Only Magic Item Advisor, 7-Day Blueprint, 9-Category Memory Agent Archive, "
+                "and Chief Reviewer Cross-Module Governance spanning Modules 1, 2, and 3."
+            ),
         ),
     ]
 

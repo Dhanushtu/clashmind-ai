@@ -287,6 +287,21 @@ def build_building_detector(settings: Settings | None = None) -> BaseBuildingDet
     model_path_str = (cfg.coc_detector_model_path or "").strip()
     if model_path_str:
         model_path = Path(model_path_str)
+        if not model_path.is_absolute():
+            backend_root = Path(__file__).resolve().parent.parent.parent
+            candidate_path = backend_root / model_path
+            if candidate_path.exists():
+                model_path = candidate_path
+        if model_path.suffix.lower() == ".pt" and model_path.exists():
+            try:
+                from app.vision.coc_yolov8_adapter import CocBaseRecognitionYoloAdapter
+
+                adapter = CocBaseRecognitionYoloAdapter(model_path=model_path, settings=cfg)
+                avail, _ = adapter.is_available()
+                if avail:
+                    return adapter
+            except Exception:
+                pass
         manifest_path = model_path.with_suffix(".classes.json")
         if model_path.exists() and manifest_path.exists():
             try:

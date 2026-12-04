@@ -1,4 +1,4 @@
-import { Download, FileText, History, Layers } from 'lucide-react';
+import { Download, FileText, History, Layers, Shield } from 'lucide-react';
 import { useEffect } from 'react';
 import { useWarRoom } from '../../app/WarRoomContext';
 import { GameButton, GoldButton } from '../../components/game/GameButton';
@@ -6,10 +6,12 @@ import { GamePanel, ParchmentPanel } from '../../components/game/GamePanels';
 import { useVisualLab } from '../attack-lab/VisualLabContext';
 import { useAgentRuntimeStates } from '../agents/useAgentRuntimeStates';
 import { AgentPortrait } from '../agents/AgentPortrait';
+import { useModule3 } from '../village-progression/Module3Context';
 
 export function HistoryReportsView() {
   const { activeWar, history, setActiveScreen, setSelectedHistoryRunId } = useWarRoom();
   const { sessions, setActiveSessionId, refreshSessions } = useVisualLab();
+  const { profiles, workspace, setActiveProfileId } = useModule3();
   const { byId } = useAgentRuntimeStates();
 
   useEffect(() => {
@@ -22,7 +24,9 @@ export function HistoryReportsView() {
       war: activeWar,
       optimization_history: history,
       visual_lab_sessions: sessions,
-      note: 'Actual persisted records from ClashMind AI SQLite backend.',
+      village_profiles: profiles,
+      module3_workspace: workspace,
+      note: 'Actual persisted records from ClashMind AI SQLite backend across Modules 1, 2, and 3.',
     };
     const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -143,6 +147,45 @@ export function HistoryReportsView() {
           )}
         </ParchmentPanel>
       </div>
+
+      <ParchmentPanel
+        title={`Module 3 Village Progression & Memory Profiles (${profiles.length})`}
+        badge={<Shield className="h-4 w-4 text-[#6d4b23]" />}
+      >
+        {profiles.length === 0 ? (
+          <p className="text-xs text-[#61421e]">
+            No Village Profiles persisted yet. Create one in Module 3 Village Progression.
+          </p>
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2">
+            {profiles.map((p) => (
+              <div
+                key={p.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#a97f3c]/40 bg-white/55 px-3 py-2.5 text-xs"
+              >
+                <div>
+                  <div className="font-bold text-[#38230e]">
+                    {p.player_name} · TH{p.town_hall} ({p.completeness.completeness_pct}% Complete)
+                  </div>
+                  <div className="font-mono text-[11px] text-[#5e4021]">
+                    Goal: {p.progression_goal} · Builders: {p.completeness.available_builders_count}/{p.builders_total} free
+                  </div>
+                </div>
+                <GameButton
+                  tone="gold"
+                  size="xs"
+                  onClick={() => {
+                    setActiveProfileId(p.id);
+                    setActiveScreen('village-progression');
+                  }}
+                >
+                  Open Village Command
+                </GameButton>
+              </div>
+            ))}
+          </div>
+        )}
+      </ParchmentPanel>
     </div>
   );
 }

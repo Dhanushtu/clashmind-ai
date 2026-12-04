@@ -13,6 +13,7 @@ import { VisualLabProvider } from '../modules/attack-lab/VisualLabContext';
 import { VisualWarRoomView } from '../modules/attack-lab/VisualWarRoomView';
 import { HistoryReportsView } from '../modules/citadel/HistoryReportsView';
 import { SettingsView } from '../modules/citadel/SettingsView';
+import { Module3Provider } from '../modules/village-progression/Module3Context';
 import { VillageProgressionView } from '../modules/village-progression/VillageProgressionView';
 import { CompatibilityAssessmentView } from '../modules/war-intelligence/CompatibilityAssessmentView';
 import { EnemyTargetManagementView } from '../modules/war-intelligence/EnemyTargetManagementView';
@@ -20,6 +21,7 @@ import { EvaluationDashboardView } from '../modules/war-intelligence/EvaluationD
 import { OptimizationResultsView } from '../modules/war-intelligence/OptimizationResultsView';
 import { PlayerManagementView } from '../modules/war-intelligence/PlayerManagementView';
 import { WarAllocationOptimizerView } from '../modules/war-intelligence/WarAllocationOptimizerView';
+import { WarAttackPredictorView } from '../modules/war-intelligence/WarAttackPredictorView';
 import { WarCommandCenterView } from '../modules/war-intelligence/WarCommandCenterView';
 import { useWarRoom, WarRoomProvider } from './WarRoomContext';
 
@@ -60,6 +62,8 @@ function WarRoomWorkspace() {
       return <OptimizationResultsView />;
     case 'evaluation':
       return <EvaluationDashboardView />;
+    case 'war-predictor':
+      return <WarAttackPredictorView />;
     case 'visual-war-room':
       return <VisualWarRoomView />;
     case 'scout-intelligence':
@@ -85,9 +89,11 @@ export function App() {
   return (
     <WarRoomProvider>
       <VisualLabProvider>
-        <CommandShell>
-          <WarRoomWorkspace />
-        </CommandShell>
+        <Module3Provider>
+          <CommandShell>
+            <WarRoomWorkspace />
+          </CommandShell>
+        </Module3Provider>
       </VisualLabProvider>
     </WarRoomProvider>
   );

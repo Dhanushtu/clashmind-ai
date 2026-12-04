@@ -315,12 +315,28 @@ export const visualLabApi = {
       include_unclassified_proposals?: boolean;
       max_proposals?: number;
       use_multimodal_vision?: boolean;
+      detector_adapter?: 'auto' | 'opencv_honest' | 'coc_base_rec_yolov8s_apache2';
     } = {}
   ): Promise<import('../types/warRoom').AnalyzeVisualResult> {
     return requestJson(`/visual-lab/sessions/${sessionId}/analyze`, {
       method: 'POST',
       body: JSON.stringify(payload),
     });
+  },
+
+  findSimilarBases(
+    sessionId: number,
+    topK = 5
+  ): Promise<import('../types/warRoom').SimilarBaseSearchResponse> {
+    return requestJson(`/visual-lab/sessions/${sessionId}/similar-bases?top_k=${topK}`, {
+      method: 'POST',
+    });
+  },
+
+  getDeployZone(
+    sessionId: number
+  ): Promise<import('../types/warRoom').DeployZoneAnalysisResponse> {
+    return requestJson(`/visual-lab/sessions/${sessionId}/deploy-zone`);
   },
 
   addManualDetection(
@@ -484,5 +500,268 @@ export const visualLabApi = {
   ): Promise<import('../types/warRoom').AttackBlueprintData> {
     const q = strategyId ? `?strategy_id=${strategyId}` : '';
     return requestJson(`/visual-lab/sessions/${sessionId}/blueprint${q}`);
+  },
+};
+
+export const villageProgressionApi = {
+  getMetadata(): Promise<{
+    module_id: string;
+    name: string;
+    implemented: boolean;
+    memory_categories: import('../types/warRoom').MemoryCategory[];
+    progression_goals: import('../types/warRoom').ProgressionGoal[];
+    verification_statuses: import('../types/warRoom').MemoryVerificationStatus[];
+    agents: string[];
+  }> {
+    return requestJson('/village-progression/metadata');
+  },
+
+  listProfiles(warId?: number): Promise<import('../types/warRoom').VillageProfile[]> {
+    const q = warId ? `?war_id=${warId}` : '';
+    return requestJson(`/village-progression/profiles${q}`);
+  },
+
+  createProfile(
+    payload: import('../types/warRoom').VillageProfileCreateInput
+  ): Promise<import('../types/warRoom').VillageProfile> {
+    return requestJson('/village-progression/profiles', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateProfile(
+    profileId: number,
+    payload: import('../types/warRoom').VillageProfileUpdateInput
+  ): Promise<import('../types/warRoom').VillageProfile> {
+    return requestJson(`/village-progression/profiles/${profileId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteProfile(profileId: number): Promise<void> {
+    return requestJson(`/village-progression/profiles/${profileId}`, {
+      method: 'DELETE',
+    });
+  },
+
+  getWorkspace(profileId: number): Promise<import('../types/warRoom').VillageWorkspaceDetail> {
+    return requestJson(`/village-progression/profiles/${profileId}/workspace`);
+  },
+
+  addResourceSnapshot(payload: {
+    profile_id: number;
+    gold?: number | null;
+    elixir?: number | null;
+    dark_elixir?: number | null;
+    gems?: number | null;
+    notes?: string | null;
+  }): Promise<import('../types/warRoom').ResourceSnapshotItem> {
+    return requestJson('/village-progression/resources', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  addUpgradeItem(
+    payload: import('../types/warRoom').VillageUpgradeItemCreateInput
+  ): Promise<import('../types/warRoom').VillageUpgradeItem> {
+    return requestJson('/village-progression/upgrades', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateUpgradeItem(
+    itemId: number,
+    payload: Partial<Omit<import('../types/warRoom').VillageUpgradeItemCreateInput, 'profile_id'>> & {
+      clear_builder_slot?: boolean;
+    }
+  ): Promise<import('../types/warRoom').VillageUpgradeItem> {
+    return requestJson(`/village-progression/upgrades/${itemId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteUpgradeItem(itemId: number): Promise<void> {
+    return requestJson(`/village-progression/upgrades/${itemId}`, {
+      method: 'DELETE',
+    });
+  },
+
+  listMemories(params?: {
+    profile_id?: number;
+    war_id?: number;
+    category?: string;
+    verification_status?: string;
+  }): Promise<import('../types/warRoom').MemoryRecord[]> {
+    const sp = new URLSearchParams();
+    if (params?.profile_id) sp.set('profile_id', String(params.profile_id));
+    if (params?.war_id) sp.set('war_id', String(params.war_id));
+    if (params?.category) sp.set('category', params.category);
+    if (params?.verification_status) sp.set('verification_status', params.verification_status);
+    const q = sp.toString() ? `?${sp.toString()}` : '';
+    return requestJson(`/village-progression/memories${q}`);
+  },
+
+  createMemory(payload: {
+    profile_id?: number | null;
+    war_id?: number | null;
+    visual_session_id?: number | null;
+    category: import('../types/warRoom').MemoryCategory;
+    title: string;
+    source?: string;
+    verification_status?: import('../types/warRoom').MemoryVerificationStatus;
+    confidence?: number;
+    content: Record<string, unknown>;
+  }): Promise<import('../types/warRoom').MemoryRecord> {
+    return requestJson('/village-progression/memories', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateMemory(
+    memoryId: number,
+    payload: {
+      title?: string;
+      category?: import('../types/warRoom').MemoryCategory;
+      verification_status?: import('../types/warRoom').MemoryVerificationStatus;
+      confidence?: number;
+      content?: Record<string, unknown>;
+      correction_note?: string | null;
+    }
+  ): Promise<import('../types/warRoom').MemoryRecord> {
+    return requestJson(`/village-progression/memories/${memoryId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteMemory(memoryId: number): Promise<void> {
+    return requestJson(`/village-progression/memories/${memoryId}`, {
+      method: 'DELETE',
+    });
+  },
+
+  syncMemories(payload: {
+    profile_id?: number | null;
+    war_id?: number | null;
+    visual_session_id?: number | null;
+  }): Promise<import('../types/warRoom').MemorySyncResponse> {
+    return requestJson('/village-progression/memories/sync', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getMemoryPatterns(params?: {
+    profile_id?: number;
+    war_id?: number;
+  }): Promise<import('../types/warRoom').MemoryPatternSummary> {
+    const sp = new URLSearchParams();
+    if (params?.profile_id) sp.set('profile_id', String(params.profile_id));
+    if (params?.war_id) sp.set('war_id', String(params.war_id));
+    const q = sp.toString() ? `?${sp.toString()}` : '';
+    return requestJson(`/village-progression/memories/patterns${q}`);
+  },
+
+  generateEconomyPlan(payload: {
+    profile_id: number;
+    war_id?: number | null;
+    use_llm_enrichment?: boolean;
+  }): Promise<import('../types/warRoom').ProgressionPlanSnapshot> {
+    return requestJson('/village-progression/economy/plan', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  runChiefReview(payload: {
+    profile_id?: number | null;
+    war_id?: number | null;
+    visual_session_id?: number | null;
+    use_llm_enrichment?: boolean;
+  }): Promise<import('../types/warRoom').ChiefReviewerReport> {
+    return requestJson('/village-progression/chief-review', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  orchestrate(payload: {
+    profile_id: number;
+    war_id?: number | null;
+    visual_session_id?: number | null;
+    sync_memories?: boolean;
+    use_llm_enrichment?: boolean;
+  }): Promise<import('../types/warRoom').Module3OrchestrationRun> {
+    return requestJson('/village-progression/orchestrate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+};
+
+export const warPredictorApi = {
+  getStatus(): Promise<import('../types/warRoom').WarPredictorStatus> {
+    return requestJson('/war-predictor/status');
+  },
+
+  ingestCocWar(clanTag: string): Promise<import('../types/warRoom').CocApiIngestResult> {
+    return requestJson('/war-predictor/ingest/coc-war', {
+      method: 'POST',
+      body: JSON.stringify({ clan_tag: clanTag }),
+    });
+  },
+
+  listRecords(limit = 50): Promise<import('../types/warRoom').HistoricalWarAttackItem[]> {
+    return requestJson(`/war-predictor/records?limit=${limit}`);
+  },
+
+  trainModel(notes?: string): Promise<import('../types/warRoom').WarPredictorModelInfo> {
+    return requestJson('/war-predictor/train', {
+      method: 'POST',
+      body: JSON.stringify({ notes: notes ?? null }),
+    });
+  },
+
+  predict(payload: {
+    war_id?: number | null;
+    mode?: 'pre_attack' | 'in_attack_live';
+    attacker_tag?: string | null;
+    attacker_name?: string | null;
+    attacker_th: number;
+    attacker_map_pos: number;
+    attacker_hero_sum?: number | null;
+    defender_th: number;
+    defender_map_pos: number;
+    defender_hero_sum?: number | null;
+    war_size: number;
+    attack_order: number;
+    is_cleanup_attempt: boolean;
+    prior_best_stars_on_defender: number;
+    prior_best_destruction_on_defender?: number;
+  }): Promise<import('../types/warRoom').WarAttackPredictionResult> {
+    return requestJson('/war-predictor/predict', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+};
+
+export const gameDataApi = {
+  getMetadata(): Promise<Record<string, unknown>> {
+    return requestJson('/game-data/metadata');
+  },
+
+  getTownHallLimits(townHall: number): Promise<import('../types/warRoom').TownHallLimitsResponse> {
+    return requestJson(`/game-data/town-hall/${townHall}/limits`);
+  },
+
+  getStrategyReferences(): Promise<{ count: number; audits: Array<Record<string, unknown>> }> {
+    return requestJson('/game-data/strategy-references');
   },
 };

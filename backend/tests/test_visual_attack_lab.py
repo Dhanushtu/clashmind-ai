@@ -914,3 +914,403 @@ def test_orchestrate_pipeline_end_to_end_and_real_base_screenshot(
             assert roi.building_class == "unclassified_structure"
             assert roi.observation_status == "UNCERTAIN"
             assert 0.0 <= roi.bbox_x <= 1.0 and 0.0 <= roi.bbox_y <= 1.0
+
+
+def test_detection_schema_validation_correction_and_empty_confirm_guard(
+    api_client: TestClient, isolated_visual_storage: LocalVisualStorage
+) -> None:
+    _, _, sess_id = _setup_war_and_session(api_client)
+
+    # Invalid building class rejected (422)
+    bad_cls = api_client.post(
+        f"/api/v1/visual-lab/sessions/{sess_id}/detections",
+        json={"building_class": "fake_mega_laser", "bbox_x": 0.2, "bbox_y": 0.2, "bbox_w": 0.1, "bbox_h": 0.1},
+    )
+    assert bad_cls.status_code == 422
+
+    # Out-of-bounds bounding box rejected (422)
+    bad_box = api_client.post(
+        f"/api/v1/visual-lab/sessions/{sess_id}/detections",
+        json={"building_class": "scattershot", "bbox_x": 0.95, "bbox_y": 0.2, "bbox_w": 0.1, "bbox_h": 0.1},
+    )
+    assert bad_box.status_code == 422
+
+    # Empty confirmation rejected instead of creating deceptive 0-building snapshot
+    empty_conf = api_client.post(f"/api/v1/visual-lab/sessions/{sess_id}/confirm-detections", json={})
+    assert empty_conf.status_code == 422
+
+    # Create unclassified detection, reclassify with empty label -> auto-updates label & persists CONFIRMED
+    det_resp = api_client.post(
+        f"/api/v1/visual-lab/sessions/{sess_id}/detections",
+        json={"building_class": "unclassified_structure", "bbox_x": 0.85, "bbox_y": 0.2, "bbox_w": 0.08, "bbox_h": 0.08},
+    )
+    assert det_resp.status_code == 201
+    det_id = det_resp.json()["id"]
+
+    # Out-of-bounds update nudge rejected cleanly
+    bad_patch = api_client.patch(
+        f"/api/v1/visual-lab/sessions/{sess_id}/detections/{det_id}",
+        json={"bbox_x": 0.96},
+    )
+    assert bad_patch.status_code == 422
+
+    # Valid reclassification with blank label updates label to Scattershot & confirms
+    patched = api_client.patch(
+        f"/api/v1/visual-lab/sessions/{sess_id}/detections/{det_id}",
+        json={"building_class": "scattershot", "label": "   ", "estimated_level": 4},
+    )
+    assert patched.status_code == 200
+    assert patched.json()["label"] == "Scattershot"
+    assert patched.json()["estimated_level"] == 4
+    assert patched.json()["observation_status"] == "CONFIRMED"
+
+    conf = api_client.post(f"/api/v1/visual-lab/sessions/{sess_id}/confirm-detections", json={})
+    assert conf.status_code == 200
+    assert len(conf.json()["confirmed_buildings"]) == 1
+
+    # Delete detection cleanly
+    del_resp = api_client.delete(f"/api/v1/visual-lab/sessions/{sess_id}/detections/{det_id}")
+    assert del_resp.status_code == 204
+    assert api_client.get(f"/api/v1/visual-lab/sessions/{sess_id}/detections").json() == []
+
+
+def test_video_invalid_input_frame_analysis_and_ai_fallback_guards(
+    api_client: TestClient, tmp_path: Path, isolated_visual_storage: LocalVisualStorage
+) -> None:
+    from app.agents.battle_tactician import BattleTacticianAgent
+    from app.agents.visual_critic_agent import VisualCriticAgent
+
+    _, _, sess_id = _setup_war_and_session(api_client)
+
+    # Invalid/spoofed MP4 rejected
+    bad_vid = api_client.post(
+        f"/api/v1/visual-lab/sessions/{sess_id}/videos",
+        files={"file": ("bad.mp4", b"NOT_AN_MP4_CONTAINER", "video/mp4")},
+    )
+    assert bad_vid.status_code == 422
+
+    # Upload screenshot first, then upload video -> active_media_id must switch to video
+    api_client.post(
+        f"/api/v1/visual-lab/sessions/{sess_id}/images",
+        files={"file": ("shot.png", _make_synthetic_base_png(), "image/png")},
+    )
+    up_vid = api_client.post(
+        f"/api/v1/visual-lab/sessions/{sess_id}/videos",
+        files={"file": ("scout_vid.mp4", _make_synthetic_mp4_bytes(tmp_path), "video/mp4")},
+    )
+    assert up_vid.status_code == 201
+    vid_id = up_vid.json()["id"]
+    sess_detail = api_client.get(f"/api/v1/visual-lab/sessions/{sess_id}").json()
+    assert sess_detail["active_media"]["id"] == vid_id
+
+    # Extract frames and verify timestamps + downloadable frame JPEG
+    frames = api_client.post(
+        f"/api/v1/visual-lab/sessions/{sess_id}/videos/process",
+        json={"media_asset_id": vid_id, "sample_fps": 2.0, "max_frames": 8},
+    ).json()
+    assert len(frames) >= 2
+    timestamps = [f["timestamp_seconds"] for f in frames]
+    assert timestamps == sorted(timestamps)
+    frame_file = api_client.get(frames[0]["image_url"])
+    assert frame_file.status_code == 200
+    assert frame_file.headers["content-type"].startswith("image/jpeg")
+
+    # Multi-frame Scout analysis on video
+    an_vid = api_client.post(
+        f"/api/v1/visual-lab/sessions/{sess_id}/analyze",
+        json={"media_asset_id": vid_id, "include_unclassified_proposals": True, "max_proposals": 10},
+    )
+    assert an_vid.status_code == 200
+    assert an_vid.json()["scout_report"]["report"]["frame_sources"]
+
+    # WebSocket invalid session & malformed binary frame handling
+    with api_client.websocket_connect("/api/v1/visual-lab/sessions/999999/live") as ws_bad:
+        err_msg = ws_bad.receive_json()
+        assert err_msg["type"] == "error"
+
+    with api_client.websocket_connect(f"/api/v1/visual-lab/sessions/{sess_id}/live") as ws_ok:
+        assert ws_ok.receive_json()["type"] == "session_ready"
+        ws_ok.send_bytes(b"corrupt-image-bytes")
+        frame_err = ws_ok.receive_json()
+        assert frame_err["type"] == "frame_error"
+
+    # BattleTactician & VisualCriticAgent graceful fallback on failing Gemini client
+    def _failing_factory(_k: str, _to: float):
+        def _boom(**_kw):
+            raise TimeoutError("simulated Gemini failure")
+
+        return SimpleNamespace(models=SimpleNamespace(generate_content=_boom))
+
+    failing_provider = GeminiStructuredProvider(
+        Settings(gemini_api_key="fake-key"), client_factory=_failing_factory
+    )
+    tac = BattleTacticianAgent(failing_provider)
+    critic = VisualCriticAgent(failing_provider)
+
+    # Confirm 2 detections + army + run strategy & critic using failing Gemini provider -> falls back cleanly
+    for cls_name, bx, by in [("town_hall", 0.5, 0.5), ("scattershot", 0.4, 0.4)]:
+        api_client.post(
+            f"/api/v1/visual-lab/sessions/{sess_id}/detections",
+            json={"building_class": cls_name, "bbox_x": bx, "bbox_y": by, "bbox_w": 0.08, "bbox_h": 0.08},
+        )
+    api_client.post(
+        f"/api/v1/visual-lab/sessions/{sess_id}/army",
+        json={
+            "troop_capacity_limit": 300,
+            "spell_capacity_limit": 11,
+            "troops": [{"name": "Dragon", "quantity": 10, "level": 10}, {"name": "Custom Unit", "quantity": 1}],
+            "heroes": [{"name": "Barbarian King", "level": 80, "available": True, "equipment": []}],
+            "spells": [{"name": "Rage", "quantity": 2, "level": 5}],
+            "siege_machines": [],
+            "clan_castle_troops": [{"name": "Balloon", "quantity": 4, "level": 10}],
+            "strategy_preference": "air",
+        },
+    )
+    # Verify unknown_unit_warnings surfaced on army response
+    detail_after_army = api_client.get(f"/api/v1/visual-lab/sessions/{sess_id}").json()
+    assert any("Custom Unit" in w for w in detail_after_army["army_config"]["unknown_unit_warnings"])
+    assert len(detail_after_army["army_config"]["clan_castle_troops"]) == 1
+
+    # Direct tactician + critic fallback test with failing provider
+    from app.models.visual_lab import ArmyConfiguration, BaseDetection, TacticalStrategy
+    from app.models.war import War
+
+    fake_war = War(id=1, name="W", clan_name="A", opponent_name="B", team_size=5, status="active")
+    fake_army = ArmyConfiguration(
+        id=1,
+        session_id=sess_id,
+        war_id=1,
+        troop_capacity_limit=300,
+        spell_capacity_limit=11,
+        troops_json=[{"name": "Dragon", "quantity": 10, "level": 10}],
+        heroes_json=[{"name": "Barbarian King", "level": 80, "available": True, "equipment": []}],
+        spells_json=[{"name": "Rage", "quantity": 2, "level": 5}],
+        siege_machines_json=[],
+        clan_castle_troops_json=[],
+        strategy_preference="air",
+    )
+    fake_dets = [
+        BaseDetection(
+            id=1, session_id=sess_id, war_id=1, building_class="town_hall", label="Town Hall",
+            bbox_x=0.45, bbox_y=0.45, bbox_w=0.08, bbox_h=0.08, center_x=0.49, center_y=0.49,
+            confidence=1.0, detection_source="user_manual", verification_status="confirmed",
+            observation_status="CONFIRMED", is_manual_override=True,
+        ),
+        BaseDetection(
+            id=2, session_id=sess_id, war_id=1, building_class="scattershot", label="Scattershot",
+            bbox_x=0.35, bbox_y=0.45, bbox_w=0.08, bbox_h=0.08, center_x=0.39, center_y=0.49,
+            confidence=1.0, detection_source="user_manual", verification_status="confirmed",
+            observation_status="CONFIRMED", is_manual_override=True,
+        ),
+    ]
+    tm = api_client.get(f"/api/v1/visual-lab/sessions/{sess_id}/threat-map").json()
+    strats = tac.generate_strategies(
+        detections=fake_dets, threat_map=tm, army=fake_army, war=fake_war, target=None, max_strategies=2, use_llm_enrichment=True
+    )
+    assert len(strats) == 2
+    assert strats[0]["generation_mode"] == "deterministic_baseline"
+    assert any("Gemini enrichment fallback" in w for w in strats[0]["known_weaknesses"])
+
+    strat_model = TacticalStrategy(
+        id=99, session_id=sess_id, war_id=1, strategy_code="s1", name="Test Strat", archetype="air",
+        revision_number=1, status="proposed", generation_mode="deterministic_baseline", provenance_tag="DERIVED_RESULT",
+        recommended_army_json=strats[0]["recommended_army"], entry_point_json=strats[0]["entry_point"],
+        funnel_plan_json=strats[0]["funnel_plan"], main_route_json=strats[0]["main_route"],
+        alternative_route_json=strats[0]["alternative_route"], hero_sequence_json=strats[0]["hero_sequence"],
+        siege_recommendation=strats[0]["siege_recommendation"], spell_stages_json=strats[0]["spell_stages"],
+        deployment_stages_json=strats[0]["deployment_stages"], timing_windows_json=strats[0]["timing_windows"],
+        threats_addressed_json=strats[0]["threats_addressed"], known_weaknesses_json=strats[0]["known_weaknesses"],
+        required_assumptions_json=strats[0]["required_assumptions"], supporting_evidence_json=strats[0]["supporting_evidence"],
+        explanations_json=strats[0]["explanations"],
+    )
+    crit_res = critic.review_strategy(
+        strategy=strat_model, detections=fake_dets, threat_map=tm, army=fake_army, red_team_findings=[], use_llm_enrichment=True
+    )
+    assert crit_res["generation_mode"] == "deterministic_baseline"
+
+    # Revision progression should advance to distinct zones rather than ping-ponging
+    rev1 = tac.revise_strategy_from_feedback(strategy=strat_model, threat_map=tm, corrections=["Shift away from sweepers"])
+    strat_rev1 = TacticalStrategy(
+        id=100, session_id=sess_id, war_id=1, strategy_code=rev1["strategy_code"], name=rev1["name"],
+        archetype=rev1["archetype"], revision_number=rev1["revision_number"], status=rev1["status"],
+        generation_mode=rev1["generation_mode"], provenance_tag=rev1["provenance_tag"],
+        recommended_army_json=rev1["recommended_army"], entry_point_json=rev1["entry_point"],
+        funnel_plan_json=rev1["funnel_plan"], main_route_json=rev1["main_route"],
+        alternative_route_json=rev1["alternative_route"], hero_sequence_json=rev1["hero_sequence"],
+        siege_recommendation=rev1["siege_recommendation"], spell_stages_json=rev1["spell_stages"],
+        deployment_stages_json=rev1["deployment_stages"], timing_windows_json=rev1["timing_windows"],
+        threats_addressed_json=rev1["threats_addressed"], known_weaknesses_json=rev1["known_weaknesses"],
+        required_assumptions_json=rev1["required_assumptions"], supporting_evidence_json=rev1["supporting_evidence"],
+        explanations_json=rev1["explanations"],
+    )
+    rev2 = tac.revise_strategy_from_feedback(strategy=strat_rev1, threat_map=tm, corrections=["Second shift"])
+    assert rev2["entry_point"]["compass"] != strat_model.entry_point_json["compass"]
+
+
+def test_real_th13_screenshot_end_to_end_and_reopen_persistence(
+    tmp_path: Path, isolated_visual_storage: LocalVisualStorage
+) -> None:
+    """Execute full A4 end-to-end workflow using the real Clash of Clans TH13 base screenshot across restart."""
+    real_shot = (
+        Path(__file__).resolve().parents[1]
+        / "data"
+        / "visual_media"
+        / "session_4"
+        / "7cf62f95d032486e8b8ddd255e7f7308.jpg"
+    )
+    if not real_shot.exists():
+        pytest.skip("Sample real CoC screenshot not present in workspace.")
+
+    raw_jpg = real_shot.read_bytes()
+    db_file = tmp_path / "e2e_real_th13.db"
+    eng1 = build_engine(f"sqlite:///{db_file}")
+    init_database(eng1)
+    sl1 = sessionmaker(bind=eng1, autoflush=False, autocommit=False, expire_on_commit=False)
+
+    def gen1():
+        d = sl1()
+        try:
+            yield d
+        finally:
+            d.close()
+
+    app1 = create_app()
+    app1.dependency_overrides[get_db] = gen1
+    with TestClient(app1) as c1:
+        _, _, sess_id = _setup_war_and_session(c1)
+
+        # 2-3. Upload real CoC screenshot and verify exact binary storage & retrieval
+        up = c1.post(
+            f"/api/v1/visual-lab/sessions/{sess_id}/images",
+            files={"file": ("th13_real_base.jpg", raw_jpg, "image/jpeg")},
+        )
+        assert up.status_code == 201
+        asset = up.json()
+        assert asset["width"] > 1000 and asset["height"] > 500
+        dl = c1.get(asset["image_url"])
+        assert dl.status_code == 200
+        assert dl.content == raw_jpg
+
+        # 4-6. Run Scout analysis & verify structured observations + normalized coordinates
+        scout_res = c1.post(
+            f"/api/v1/visual-lab/sessions/{sess_id}/analyze",
+            json={"include_unclassified_proposals": True, "max_proposals": 16, "use_multimodal_vision": False},
+        )
+        assert scout_res.status_code == 200
+        scout_body = scout_res.json()
+        assert len(scout_body["detections"]) >= 8
+        assert scout_body["scout_report"]["report"]["limitations"]
+
+        # 7. Reclassify one proposal + add key verified TH13 defenses from visual inspection & confirm
+        first_det_id = scout_body["detections"][0]["id"]
+        c1.patch(
+            f"/api/v1/visual-lab/sessions/{sess_id}/detections/{first_det_id}",
+            json={"building_class": "x_bow", "label": "Central X-Bow", "estimated_level": 7},
+        )
+        for cls_name, bx, by in [
+            ("town_hall", 0.49, 0.68),
+            ("clan_castle", 0.49, 0.41),
+            ("eagle_artillery", 0.50, 0.33),
+            ("scattershot", 0.45, 0.60),
+            ("scattershot", 0.53, 0.60),
+            ("inferno_tower", 0.34, 0.46),
+            ("inferno_tower", 0.61, 0.46),
+            ("air_defense", 0.36, 0.32),
+        ]:
+            res = c1.post(
+                f"/api/v1/visual-lab/sessions/{sess_id}/detections",
+                json={"building_class": cls_name, "bbox_x": bx, "bbox_y": by, "bbox_w": 0.06, "bbox_h": 0.06},
+            )
+            assert res.status_code == 201
+        conf = c1.post(f"/api/v1/visual-lab/sessions/{sess_id}/confirm-detections", json={"confirmed_by": "qa_lead"})
+        assert conf.status_code == 200
+        assert len(conf.json()["confirmed_buildings"]) >= 9
+
+        # 8. Generate Threat Map
+        tm = c1.get(f"/api/v1/visual-lab/sessions/{sess_id}/threat-map").json()
+        assert tm["cc_range"]["available"] is True
+        assert len(tm["overlapping_zones"]) >= 1
+
+        # 9-10. Configure Army & verify housing
+        army_res = c1.post(
+            f"/api/v1/visual-lab/sessions/{sess_id}/army",
+            json={
+                "player_town_hall": 13,
+                "target_town_hall": 13,
+                "attack_objective": "3_star_push",
+                "troop_capacity_limit": 300,
+                "spell_capacity_limit": 11,
+                "troops": [
+                    {"name": "Electro Dragon", "quantity": 8, "level": 4},
+                    {"name": "Balloon", "quantity": 12, "level": 9},
+                ],
+                "heroes": [
+                    {"name": "Barbarian King", "level": 65, "available": True, "equipment": ["Giant Gauntlet"]},
+                    {"name": "Archer Queen", "level": 70, "available": True, "equipment": ["Giant Arrow"]},
+                    {"name": "Grand Warden", "level": 50, "available": True, "equipment": ["Eternal Tome"]},
+                ],
+                "spells": [
+                    {"name": "Rage", "quantity": 3, "level": 6},
+                    {"name": "Freeze", "quantity": 4, "level": 7},
+                    {"name": "Poison", "quantity": 1, "level": 6},
+                ],
+                "siege_machines": [{"name": "Battle Blimp", "quantity": 1, "level": 4}],
+                "clan_castle_troops": [{"name": "Balloon", "quantity": 8, "level": 10}],
+                "strategy_preference": "air",
+            },
+        )
+        assert army_res.status_code == 200
+        assert army_res.json()["computed_troop_housing"] == 300
+        assert army_res.json()["computed_spell_housing"] == 11
+
+        # 11-16. Tactician -> Red Team -> Critic -> Validator -> Counterfactual -> Blueprint
+        strats = c1.post(
+            f"/api/v1/visual-lab/sessions/{sess_id}/strategies/generate",
+            json={"max_strategies": 3, "use_llm_enrichment": False},
+        ).json()
+        assert len(strats) == 3
+        sid = strats[0]["id"]
+        rt = c1.post(f"/api/v1/visual-lab/sessions/{sess_id}/red-team", json={"strategy_id": sid}).json()
+        assert len(rt) >= 1
+        crit = c1.post(f"/api/v1/visual-lab/sessions/{sess_id}/critic-review", json={"strategy_id": sid}).json()
+        assert crit["review_status"] in {"accept", "revise", "reject"}
+        val = c1.post(f"/api/v1/visual-lab/sessions/{sess_id}/validate", json={"strategy_id": sid}).json()
+        assert val["status"] in {"VALID", "VALID_WITH_WARNINGS"}
+        cf = c1.post(
+            f"/api/v1/visual-lab/sessions/{sess_id}/counterfactuals",
+            json={"baseline_strategy_id": sid, "scenario_type": "avoid_trap_zone"},
+        ).json()
+        assert cf["provenance_tag"] == "HYPOTHETICAL_SCENARIO"
+        bp = c1.get(f"/api/v1/visual-lab/sessions/{sess_id}/blueprint", params={"strategy_id": sid}).json()
+        assert bp["layers"]["cc_range"]["available"] is True
+        assert len(bp["layers"]["buildings"]) >= 9
+    eng1.dispose()
+
+    # 17-18. Reopen session across fresh app + SQLite engine and verify full persistence
+    eng2 = build_engine(f"sqlite:///{db_file}")
+    init_database(eng2)
+    sl2 = sessionmaker(bind=eng2, autoflush=False, autocommit=False, expire_on_commit=False)
+
+    def gen2():
+        d = sl2()
+        try:
+            yield d
+        finally:
+            d.close()
+
+    app2 = create_app()
+    app2.dependency_overrides[get_db] = gen2
+    with TestClient(app2) as c2:
+        reopened = c2.get(f"/api/v1/visual-lab/sessions/{sess_id}").json()
+        assert reopened["active_media"]["id"] == asset["id"]
+        assert reopened["confirmed_layout"] is not None
+        assert reopened["latest_scout_report"] is not None
+        assert reopened["threat_map"]["confirmed_building_count"] >= 9
+        assert reopened["army_config"]["computed_troop_housing"] == 300
+        assert len(reopened["strategies"]) == 3
+        assert len(reopened["red_team_findings"]) >= 1
+        assert len(reopened["critic_reviews"]) >= 1
+        assert len(reopened["validation_reports"]) >= 1
+        assert len(reopened["counterfactuals"]) >= 1
+        assert reopened["latest_blueprint"]["strategy_id"] == sid
+    eng2.dispose()

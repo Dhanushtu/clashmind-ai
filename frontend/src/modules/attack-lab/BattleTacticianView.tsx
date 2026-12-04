@@ -62,7 +62,7 @@ export function BattleTacticianView() {
               <button
                 type="button"
                 disabled={isLabBusy || !sessionDetail?.army_config}
-                onClick={() => void generateStrategies(maxStrategies, useLlm)}
+                onClick={() => void generateStrategies(maxStrategies, useLlm).catch(() => {})}
                 className="inline-flex items-center gap-2 rounded-lg border-2 border-purple-300/70 border-b-4 border-b-purple-900 bg-gradient-to-b from-purple-400 via-purple-500 to-purple-700 px-4 py-1.5 font-game-display text-xs font-bold tracking-wider text-white uppercase shadow hover:brightness-105 disabled:opacity-40"
               >
                 <Compass className="h-3.5 w-3.5" />
