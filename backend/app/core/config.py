@@ -1,9 +1,10 @@
 """Application configuration loaded from environment variables."""
 
 from functools import lru_cache
+import os
 from typing import List
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -60,10 +61,27 @@ class Settings(BaseSettings):
             raise ValueError("coc_max_town_hall must be >= coc_min_town_hall")
         return v
 
+    @model_validator(mode="after")
+    def apply_vercel_serverless_defaults(self) -> "Settings":
+        """Use writable /tmp paths on Vercel serverless when explicit overrides are not set."""
+        if os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"):
+            if "database_url" not in self.model_fields_set:
+                self.database_url = "sqlite:////tmp/clashmind.db"
+            if "visual_media_dir" not in self.model_fields_set:
+                self.visual_media_dir = "/tmp/clashmind_visual_media"
+        return self
+
     @property
     def cors_origin_list(self) -> List[str]:
-        """Parse comma-separated CORS origins into a clean list."""
-        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+        """Parse comma-separated CORS origins and append active Vercel deployment hosts."""
+        origins = [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+        for env_key in ("VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL"):
+            host = os.environ.get(env_key, "").strip()
+            if host:
+                origin = host if host.startswith(("http://", "https://")) else f"https://{host}"
+                if origin not in origins:
+                    origins.append(origin)
+        return origins
 
 
 @lru_cache

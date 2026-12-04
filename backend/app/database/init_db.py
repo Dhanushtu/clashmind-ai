@@ -42,48 +42,49 @@ def init_database(target_engine: Engine) -> None:
     Base.metadata.create_all(bind=target_engine)
 
     with target_engine.begin() as conn:
-        _ensure_sqlite_column(
-            conn,
-            table_name="detection_results",
-            column_name="observation_status",
-            ddl_fragment="VARCHAR(24) NOT NULL DEFAULT 'UNCERTAIN'",
-        )
-        _ensure_sqlite_column(
-            conn,
-            table_name="detection_results",
-            column_name="estimated_level",
-            ddl_fragment="INTEGER",
-        )
-        _ensure_sqlite_column(
-            conn,
-            table_name="detection_results",
-            column_name="threat_category",
-            ddl_fragment="VARCHAR(48)",
-        )
-        _ensure_sqlite_column(
-            conn,
-            table_name="detection_results",
-            column_name="frame_timestamp_seconds",
-            ddl_fragment="FLOAT",
-        )
-        _ensure_sqlite_column(
-            conn,
-            table_name="army_configurations",
-            column_name="player_town_hall",
-            ddl_fragment="INTEGER",
-        )
-        _ensure_sqlite_column(
-            conn,
-            table_name="army_configurations",
-            column_name="target_town_hall",
-            ddl_fragment="INTEGER",
-        )
-        _ensure_sqlite_column(
-            conn,
-            table_name="army_configurations",
-            column_name="attack_objective",
-            ddl_fragment="VARCHAR(48) NOT NULL DEFAULT '3_star_push'",
-        )
+        if target_engine.dialect.name == "sqlite":
+            _ensure_sqlite_column(
+                conn,
+                table_name="detection_results",
+                column_name="observation_status",
+                ddl_fragment="VARCHAR(24) NOT NULL DEFAULT 'UNCERTAIN'",
+            )
+            _ensure_sqlite_column(
+                conn,
+                table_name="detection_results",
+                column_name="estimated_level",
+                ddl_fragment="INTEGER",
+            )
+            _ensure_sqlite_column(
+                conn,
+                table_name="detection_results",
+                column_name="threat_category",
+                ddl_fragment="VARCHAR(48)",
+            )
+            _ensure_sqlite_column(
+                conn,
+                table_name="detection_results",
+                column_name="frame_timestamp_seconds",
+                ddl_fragment="FLOAT",
+            )
+            _ensure_sqlite_column(
+                conn,
+                table_name="army_configurations",
+                column_name="player_town_hall",
+                ddl_fragment="INTEGER",
+            )
+            _ensure_sqlite_column(
+                conn,
+                table_name="army_configurations",
+                column_name="target_town_hall",
+                ddl_fragment="INTEGER",
+            )
+            _ensure_sqlite_column(
+                conn,
+                table_name="army_configurations",
+                column_name="attack_objective",
+                ddl_fragment="VARCHAR(48) NOT NULL DEFAULT '3_star_push'",
+            )
 
         conn.execute(
             text(

@@ -301,7 +301,7 @@ export function CommandShell({ children }: { children: ReactNode }) {
             </StatusBadge>
           </div>
           <div className="mt-1 font-mono text-[10px] text-slate-400">
-            API {health?.version ?? '0.1.0'} · Port 8001
+            API {health?.version ?? '0.1.0'} · /api/v1
           </div>
         </div>
       </div>

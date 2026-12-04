@@ -18,7 +18,11 @@ from app.models.war import CompatibilityAssessment, EnemyTarget, Player, War
 from app.schemas.war import WarCreate
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SYNTHETIC_FIXTURE_PATH = REPO_ROOT / "shared" / "examples" / "synthetic-war-scenario.json"
+_SHARED_FIXTURE_PATH = REPO_ROOT / "shared" / "examples" / "synthetic-war-scenario.json"
+_BUNDLED_FIXTURE_PATH = Path(__file__).resolve().parents[1] / "data" / "synthetic-war-scenario.json"
+SYNTHETIC_FIXTURE_PATH = (
+    _SHARED_FIXTURE_PATH if _SHARED_FIXTURE_PATH.exists() else _BUNDLED_FIXTURE_PATH
+)
 
 
 def get_or_create_default_war(db: Session) -> War:
@@ -168,7 +172,8 @@ def load_synthetic_fixture_war(db: Session, *, war_id: int | None = None) -> War
     If war_id is provided and empty, populates it; otherwise raises ConflictError
     to protect existing user-entered war data.
     """
-    raw = json.loads(SYNTHETIC_FIXTURE_PATH.read_text(encoding="utf-8"))
+    fixture_path = SYNTHETIC_FIXTURE_PATH if SYNTHETIC_FIXTURE_PATH.exists() else _BUNDLED_FIXTURE_PATH
+    raw = json.loads(fixture_path.read_text(encoding="utf-8"))
     war_meta = raw["war"]
 
     if war_id is not None:
