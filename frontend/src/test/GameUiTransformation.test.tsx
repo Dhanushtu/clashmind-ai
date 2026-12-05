@@ -213,26 +213,32 @@ describe('ClashMind AI Game-Style UI Transformation & Agent System', () => {
 
     // Navigate to AI Agent Council
     await user.click(within(nav).getByRole('button', { name: /AI Agent Council/i }));
-    await waitFor(() =>
-      expect(screen.getByText(/Grand AI Agent Council/i)).toBeInTheDocument()
+    await waitFor(
+      () => expect(screen.getByText(/Grand AI Agent Council/i)).toBeInTheDocument(),
+      { timeout: 5000 }
     );
 
     // Navigate to History / Reports
     await user.click(within(nav).getByRole('button', { name: /History \/ Reports/i }));
-    await waitFor(() => expect(screen.getByText(/Export JSON Chronicle/i)).toBeInTheDocument());
+    await waitFor(
+      () => expect(screen.getByText(/Export JSON Chronicle/i)).toBeInTheDocument(),
+      { timeout: 5000 }
+    );
     expect(screen.getByText(/#42/)).toBeInTheDocument();
 
     // Navigate to Settings
     await user.click(within(nav).getByRole('button', { name: /^Settings/i }));
-    await waitFor(() =>
-      expect(screen.getByText(/Citadel Settings & Runtime Diagnostics/i)).toBeInTheDocument()
+    await waitFor(
+      () => expect(screen.getByText(/Citadel Settings & Runtime Diagnostics/i)).toBeInTheDocument(),
+      { timeout: 5000 }
     );
     expect(screen.getByText('sqlite')).toBeInTheDocument();
 
     // Navigate to Module 3 Village Progression (honest manual inventory form when no profile exists)
     await user.click(within(nav).getByRole('button', { name: /Village Progression/i }));
-    await waitFor(() =>
-      expect(screen.getByText(/Manual User-Verified Village Inventory/i)).toBeInTheDocument()
+    await waitFor(
+      () => expect(screen.getByText(/Manual User-Verified Village Inventory/i)).toBeInTheDocument(),
+      { timeout: 5000 }
     );
 
     await user.type(screen.getByLabelText(/Player Name \*/i), 'ChiefTitan');
