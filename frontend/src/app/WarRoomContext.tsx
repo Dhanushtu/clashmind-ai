@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { warRoomApi } from '../services/api';
 import type {
   CompatibilityAssessment,
@@ -69,6 +69,10 @@ export function WarRoomProvider({ children }: { children: ReactNode }) {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [wars, setWars] = useState<War[]>([]);
   const [activeWarId, setActiveWarIdState] = useState<number | null>(null);
+  const activeWarIdRef = useRef<number | null>(activeWarId);
+  useEffect(() => {
+    activeWarIdRef.current = activeWarId;
+  }, [activeWarId]);
   const [players, setPlayers] = useState<Player[]>([]);
   const [targets, setTargets] = useState<EnemyTarget[]>([]);
   const [assessments, setAssessments] = useState<CompatibilityAssessment[]>([]);
@@ -123,10 +127,11 @@ export function WarRoomProvider({ children }: { children: ReactNode }) {
         setWars(warList);
         setModuleStatuses(modules);
 
+        const currentWarId = activeWarIdRef.current;
         const resolvedWarId =
           explicitWarId ??
-          (activeWarId && warList.some((w) => w.id === activeWarId)
-            ? activeWarId
+          (currentWarId && warList.some((w) => w.id === currentWarId)
+            ? currentWarId
             : warList[0]?.id ?? null);
 
         setActiveWarIdState(resolvedWarId);
@@ -139,7 +144,7 @@ export function WarRoomProvider({ children }: { children: ReactNode }) {
         setIsLoading(false);
       }
     },
-    [activeWarId, loadWarScopedData]
+    [loadWarScopedData]
   );
 
   useEffect(() => {
@@ -150,9 +155,7 @@ export function WarRoomProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-    // Initial hydration only; manual refresh or mutations handle updates cleanly.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [refreshAll]);
 
   const setActiveWarId = useCallback(
     (warId: number) => {

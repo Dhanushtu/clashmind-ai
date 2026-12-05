@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -44,17 +45,24 @@ def test_yolov8_adapter_integrity_and_capability_contract():
 
     adapter = CocBaseRecognitionYoloAdapter()
     avail, reason = adapter.is_available()
-    assert avail is True
-    assert "Apache-2.0" in reason
+    has_ultralytics = importlib.util.find_spec("ultralytics") is not None
     caps = adapter.get_capabilities()
-    assert caps.detector_mode == "coc_base_rec_yolov8s_apache2"
     assert "Apache-2.0" in caps.model_license
     assert "town_hall" in caps.supported_classes
     assert "scattershot" not in caps.supported_classes
 
     registry = get_audited_detector_registry()
     by_id = {r["adapter_id"]: r for r in registry}
-    assert by_id["coc_base_rec_yolov8s_apache2"]["available"] is True
+    if has_ultralytics:
+        assert avail is True
+        assert "Apache-2.0" in reason
+        assert caps.detector_mode == "coc_base_rec_yolov8s_apache2"
+        assert by_id["coc_base_rec_yolov8s_apache2"]["available"] is True
+    else:
+        assert avail is False
+        assert "ultralytics/torch runtime unavailable" in reason
+        assert caps.detector_mode == "coc_base_rec_yolov8s_unavailable"
+        assert by_id["coc_base_rec_yolov8s_apache2"]["available"] is False
     assert by_id["neuralrajath_yolov8_detection"]["available"] is False
     assert by_id["nihatxp_deploy_zone_onnx"]["available"] is False
 
@@ -240,13 +248,23 @@ def test_visual_lab_end_to_end_external_endpoints(api_client):
     )
     assert up.status_code == 201
 
-    # Explicitly select Apache-2.0 YOLOv8s adapter on /analyze
+    # Explicitly select Apache-2.0 YOLOv8s adapter on /analyze when ultralytics is installed,
+    # otherwise verify the honest 422 unavailable guard and exercise opencv_honest.
     an = api_client.post(
         f"/api/v1/visual-lab/sessions/{sid}/analyze",
         json={"detector_adapter": "coc_base_rec_yolov8s_apache2", "use_multimodal_vision": False},
     )
-    assert an.status_code == 200
-    assert an.json()["capabilities"]["detector_mode"] == "coc_base_rec_yolov8s_apache2"
+    if importlib.util.find_spec("ultralytics") is not None:
+        assert an.status_code == 200
+        assert an.json()["capabilities"]["detector_mode"] == "coc_base_rec_yolov8s_apache2"
+    else:
+        assert an.status_code == 422
+        fallback_an = api_client.post(
+            f"/api/v1/visual-lab/sessions/{sid}/analyze",
+            json={"detector_adapter": "opencv_honest", "use_multimodal_vision": False},
+        )
+        assert fallback_an.status_code == 200
+        assert fallback_an.json()["capabilities"]["detector_mode"] == "human_assisted_cv_pipeline"
 
     # Annotate TH + 3 defenses manually & confirm, then query /similar-bases & /deploy-zone
     for b_cls, cx, cy in [
