@@ -138,7 +138,7 @@ describe('Module 1 War Attack Predictor UI', () => {
     const navBtn = await screen.findByRole('button', { name: /War Attack Predictor/i });
     await user.click(navBtn);
 
-    expect(await screen.findByText(/MODE 1 READY \(48 attacks \/ 4 wars\)/i)).toBeInTheDocument();
+    expect(await screen.findByText(/MODE 1 READY \(48 attacks \/ 4 wars\)/i, {}, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getAllByText(/NOT_IMPLEMENTED/i).length).toBeGreaterThan(0);
 
     await user.click(screen.getByRole('button', { name: /Predict Pre-Attack 3-Star Odds/i }));

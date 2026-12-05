@@ -344,12 +344,14 @@ class EconomyAgent:
                 rationale = "No active war attack conflict detected; safe progression window for hero upgrade."
 
             hero_recs.append(
-                HeroRecommendation(
-                    hero_name=h_item.name,
-                    current_level=cur_lvl,
-                    action=f"{h_item.status.replace('_', ' ').title()} -> target level {h_item.to_level or '?'}",
-                    war_conflict_risk=risk,  # type: ignore[arg-type]
-                    rationale=rationale,
+                HeroRecommendation.model_validate(
+                    {
+                        "hero_name": h_item.name,
+                        "current_level": cur_lvl,
+                        "action": f"{h_item.status.replace('_', ' ').title()} -> target level {h_item.to_level or '?'}",
+                        "war_conflict_risk": risk,
+                        "rationale": rationale,
+                    }
                 )
             )
 
@@ -509,12 +511,14 @@ class EconomyAgent:
                 opp = f"{opp} [MIT GameData cap: {gd_magic['maxStack']}]"
 
             magic_recs.append(
-                MagicItemRecommendation(
-                    item_name=item_name,
-                    owned_count=int(count),
-                    verdict=verdict,  # type: ignore[arg-type]
-                    target_upgrade=target,
-                    opportunity_cost_note=opp,
+                MagicItemRecommendation.model_validate(
+                    {
+                        "item_name": item_name,
+                        "owned_count": int(count),
+                        "verdict": verdict,
+                        "target_upgrade": target,
+                        "opportunity_cost_note": opp,
+                    }
                 )
             )
 

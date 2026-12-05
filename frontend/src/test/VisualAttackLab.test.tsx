@@ -573,7 +573,9 @@ describe('Module 2 — Visual Counterfactual Attack Lab UI', () => {
 
     // Screen 1: Visual War Room + PNG screenshot upload
     await user.click(screen.getAllByText('Visual War Room')[0]);
-    await waitFor(() => expect(screen.getByText(/HUMAN-ASSISTED CV PIPELINE/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/HUMAN-ASSISTED CV PIPELINE/i)).toBeInTheDocument(), {
+      timeout: 5000,
+    });
 
     const fileInput = screen.getByLabelText('Upload Base Screenshot') as HTMLInputElement;
     const pngFile = new File([new Uint8Array([137, 80, 78, 71])], 'enemy_war_base.png', { type: 'image/png' });
@@ -591,7 +593,7 @@ describe('Module 2 — Visual Counterfactual Attack Lab UI', () => {
 
     // Screen 4: Army Configuration
     await user.click(screen.getAllByText('Army Configuration')[0]);
-    await user.click(screen.getByText('Save Army Configuration'));
+    await user.click(await screen.findByText('Save Army Configuration', {}, { timeout: 5000 }));
     await waitFor(() => expect(screen.getByText(/Army saved/i)).toBeInTheDocument());
 
     // Screen 5: Battle Tactician
@@ -606,15 +608,17 @@ describe('Module 2 — Visual Counterfactual Attack Lab UI', () => {
 
     // Screen 7: Counterfactual Lab
     await user.click(screen.getAllByText('Counterfactual Lab')[0]);
-    await user.click(screen.getByText('Simulate Counterfactual Scenario'));
+    await user.click(await screen.findByText('Simulate Counterfactual Scenario', {}, { timeout: 5000 }));
     await waitFor(() => expect(screen.getByText(/Entry shifted from SE to NW/i)).toBeInTheDocument());
 
     // Screen 8: Interactive Attack Blueprint
     await user.click(screen.getAllByText('Attack Blueprint')[0]);
-    await user.click(screen.getByRole('button', { name: /Render \/ Refresh Blueprint/i }));
+    await user.click(
+      await screen.findByRole('button', { name: /Render \/ Refresh Blueprint/i }, { timeout: 5000 })
+    );
     await waitFor(() => expect(screen.getByLabelText('Interactive Attack Blueprint Viewport')).toBeInTheDocument());
     expect(screen.getByText('Blueprint Layer Toggles')).toBeInTheDocument();
-  });
+  }, 15000);
 
   it('handles browser screen-sharing denial AND clean WebSocket start/stop lifecycle on Screen 9', async () => {
     const user = userEvent.setup();

@@ -227,95 +227,103 @@ def _build_army_read(army: ArmyConfiguration) -> ArmyConfigurationRead:
 
 
 def _build_strategy_read(s: TacticalStrategy) -> TacticalStrategyRead:
-    return TacticalStrategyRead(
-        id=s.id,
-        session_id=s.session_id,
-        war_id=s.war_id,
-        strategy_code=s.strategy_code,
-        name=s.name,
-        archetype=s.archetype,
-        revision_number=s.revision_number,
-        status=s.status,
-        generation_mode=s.generation_mode,
-        provenance_tag=s.provenance_tag,  # type: ignore[arg-type]
-        recommended_army=dict(s.recommended_army_json or {}),
-        entry_point=dict(s.entry_point_json or {}),
-        funnel_plan=dict(s.funnel_plan_json or {}),
-        main_route=list(s.main_route_json or []),
-        alternative_route=list(s.alternative_route_json or []),
-        hero_sequence=list(s.hero_sequence_json or []),
-        siege_recommendation=s.siege_recommendation,
-        spell_stages=list(s.spell_stages_json or []),
-        deployment_stages=list(s.deployment_stages_json or []),
-        timing_windows=list(s.timing_windows_json or []),
-        threats_addressed=list(s.threats_addressed_json or []),
-        known_weaknesses=list(s.known_weaknesses_json or []),
-        required_assumptions=list(s.required_assumptions_json or []),
-        supporting_evidence=list(s.supporting_evidence_json or []),
-        explanations=dict(s.explanations_json or {}),
-        created_at=s.created_at,
+    return TacticalStrategyRead.model_validate(
+        {
+            "id": s.id,
+            "session_id": s.session_id,
+            "war_id": s.war_id,
+            "strategy_code": s.strategy_code,
+            "name": s.name,
+            "archetype": s.archetype,
+            "revision_number": s.revision_number,
+            "status": s.status,
+            "generation_mode": s.generation_mode,
+            "provenance_tag": s.provenance_tag,
+            "recommended_army": dict(s.recommended_army_json or {}),
+            "entry_point": dict(s.entry_point_json or {}),
+            "funnel_plan": dict(s.funnel_plan_json or {}),
+            "main_route": list(s.main_route_json or []),
+            "alternative_route": list(s.alternative_route_json or []),
+            "hero_sequence": list(s.hero_sequence_json or []),
+            "siege_recommendation": s.siege_recommendation,
+            "spell_stages": list(s.spell_stages_json or []),
+            "deployment_stages": list(s.deployment_stages_json or []),
+            "timing_windows": list(s.timing_windows_json or []),
+            "threats_addressed": list(s.threats_addressed_json or []),
+            "known_weaknesses": list(s.known_weaknesses_json or []),
+            "required_assumptions": list(s.required_assumptions_json or []),
+            "supporting_evidence": list(s.supporting_evidence_json or []),
+            "explanations": dict(s.explanations_json or {}),
+            "created_at": s.created_at,
+        }
     )
 
 
 def _build_finding_read(f: VisualRedTeamFinding) -> VisualRedTeamFindingRead:
-    return VisualRedTeamFindingRead(
-        id=f.id,
-        session_id=f.session_id,
-        strategy_id=f.strategy_id,
-        war_id=f.war_id,
-        finding_code=f.finding_code,
-        category=f.category,
-        severity=f.severity,  # type: ignore[arg-type]
-        trap_classification=f.trap_classification,  # type: ignore[arg-type]
-        affected_route=f.affected_route,
-        affected_region=dict(f.affected_region_json or {}),
-        evidence=list(f.evidence_json or []),
-        risk_explanation=f.risk_explanation,
-        confidence=f.confidence,
-        mitigation=f.mitigation,
-        confirmed_status=f.confirmed_status,  # type: ignore[arg-type]
-        rejects_strategy=f.rejects_strategy,
-        provenance_tag=f.provenance_tag,  # type: ignore[arg-type]
-        created_at=f.created_at,
+    return VisualRedTeamFindingRead.model_validate(
+        {
+            "id": f.id,
+            "session_id": f.session_id,
+            "strategy_id": f.strategy_id,
+            "war_id": f.war_id,
+            "finding_code": f.finding_code,
+            "category": f.category,
+            "severity": f.severity,
+            "trap_classification": f.trap_classification,
+            "affected_route": f.affected_route,
+            "affected_region": dict(f.affected_region_json or {}),
+            "evidence": list(f.evidence_json or []),
+            "risk_explanation": f.risk_explanation,
+            "confidence": f.confidence,
+            "mitigation": f.mitigation,
+            "confirmed_status": f.confirmed_status,
+            "rejects_strategy": f.rejects_strategy,
+            "provenance_tag": f.provenance_tag,
+            "created_at": f.created_at,
+        }
     )
 
 
 def _build_critic_read(c: VisualCriticReview) -> VisualCriticReviewRead:
-    return VisualCriticReviewRead(
-        id=c.id,
-        session_id=c.session_id,
-        strategy_id=c.strategy_id,
-        war_id=c.war_id,
-        critique_summary=c.critique_summary,
-        verified_strengths=list(c.verified_strengths_json or []),
-        weaknesses=list(c.weaknesses_json or []),
-        unsupported_claims=list(c.unsupported_claims_json or []),
-        contradictions=list(c.contradictions_json or []),
-        missing_evidence=list(c.missing_evidence_json or []),
-        required_corrections=list(c.required_corrections_json or []),
-        unresolved_uncertainty=list(c.unresolved_uncertainty_json or []),
-        review_status=c.review_status,  # type: ignore[arg-type]
-        generation_mode=c.generation_mode,
-        provenance_tag=c.provenance_tag,  # type: ignore[arg-type]
-        created_at=c.created_at,
+    return VisualCriticReviewRead.model_validate(
+        {
+            "id": c.id,
+            "session_id": c.session_id,
+            "strategy_id": c.strategy_id,
+            "war_id": c.war_id,
+            "critique_summary": c.critique_summary,
+            "verified_strengths": list(c.verified_strengths_json or []),
+            "weaknesses": list(c.weaknesses_json or []),
+            "unsupported_claims": list(c.unsupported_claims_json or []),
+            "contradictions": list(c.contradictions_json or []),
+            "missing_evidence": list(c.missing_evidence_json or []),
+            "required_corrections": list(c.required_corrections_json or []),
+            "unresolved_uncertainty": list(c.unresolved_uncertainty_json or []),
+            "review_status": c.review_status,
+            "generation_mode": c.generation_mode,
+            "provenance_tag": c.provenance_tag,
+            "created_at": c.created_at,
+        }
     )
 
 
 def _build_validation_read(v: VisualValidationReport) -> VisualValidationReportRead:
-    verdict: Any = "PASS" if v.status == "VALID" else ("FAIL" if v.status == "INVALID" else "WARNING")
-    return VisualValidationReportRead(
-        id=v.id,
-        session_id=v.session_id,
-        strategy_id=v.strategy_id,
-        war_id=v.war_id,
-        status=v.status,  # type: ignore[arg-type]
-        verdict=verdict,
-        checks=list(v.checks_json or []),
-        blocking_errors=list(v.blocking_errors_json or []),
-        warnings=list(v.warnings_json or []),
-        missing_requirements=list(v.missing_requirements_json or []),
-        validator_version=v.validator_version,
-        created_at=v.created_at,
+    verdict = "PASS" if v.status == "VALID" else ("FAIL" if v.status == "INVALID" else "WARNING")
+    return VisualValidationReportRead.model_validate(
+        {
+            "id": v.id,
+            "session_id": v.session_id,
+            "strategy_id": v.strategy_id,
+            "war_id": v.war_id,
+            "status": v.status,
+            "verdict": verdict,
+            "checks": list(v.checks_json or []),
+            "blocking_errors": list(v.blocking_errors_json or []),
+            "warnings": list(v.warnings_json or []),
+            "missing_requirements": list(v.missing_requirements_json or []),
+            "validator_version": v.validator_version,
+            "created_at": v.created_at,
+        }
     )
 
 
@@ -349,21 +357,23 @@ def _build_orchestration_read(run: VisualOrchestrationRun) -> VisualOrchestratio
 
 
 def _build_counterfactual_read(cf: VisualCounterfactualScenario) -> VisualCounterfactualRead:
-    return VisualCounterfactualRead(
-        id=cf.id,
-        session_id=cf.session_id,
-        baseline_strategy_id=cf.baseline_strategy_id,
-        war_id=cf.war_id,
-        scenario_type=cf.scenario_type,
-        title=cf.title,
-        parameters=dict(cf.parameters_json or {}),
-        modified_strategy=dict(cf.modified_strategy_json or {}),
-        changed_decisions=list(cf.changed_decisions_json or []),
-        constraint_recheck=dict(cf.constraint_recheck_json or {}),
-        comparison_delta=dict(cf.comparison_delta_json or {}),
-        explanation=cf.explanation,
-        provenance_tag=cf.provenance_tag,  # type: ignore[arg-type]
-        created_at=cf.created_at,
+    return VisualCounterfactualRead.model_validate(
+        {
+            "id": cf.id,
+            "session_id": cf.session_id,
+            "baseline_strategy_id": cf.baseline_strategy_id,
+            "war_id": cf.war_id,
+            "scenario_type": cf.scenario_type,
+            "title": cf.title,
+            "parameters": dict(cf.parameters_json or {}),
+            "modified_strategy": dict(cf.modified_strategy_json or {}),
+            "changed_decisions": list(cf.changed_decisions_json or []),
+            "constraint_recheck": dict(cf.constraint_recheck_json or {}),
+            "comparison_delta": dict(cf.comparison_delta_json or {}),
+            "explanation": cf.explanation,
+            "provenance_tag": cf.provenance_tag,
+            "created_at": cf.created_at,
+        }
     )
 
 

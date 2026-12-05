@@ -99,36 +99,38 @@ class VillageProgressionService:
             if profile.current_research_json
             else None
         )
-        return VillageProfileRead(
-            id=profile.id,
-            war_id=profile.war_id,
-            player_id=profile.player_id,
-            player_name=profile.player_name,
-            profile_label=profile.profile_label,
-            town_hall=profile.town_hall,
-            builders_total=profile.builders_total,
-            builder_assignments=assignments,
-            lab_level=profile.lab_level,
-            current_research=research,
-            gold=profile.gold,
-            elixir=profile.elixir,
-            dark_elixir=profile.dark_elixir,
-            gems=profile.gems,
-            gold_storage_cap=profile.gold_storage_cap,
-            elixir_storage_cap=profile.elixir_storage_cap,
-            dark_elixir_storage_cap=profile.dark_elixir_storage_cap,
-            hero_levels=dict(profile.hero_levels_json or {}),
-            troop_levels=dict(profile.troop_levels_json or {}),
-            spell_levels=dict(profile.spell_levels_json or {}),
-            siege_levels=dict(profile.siege_levels_json or {}),
-            building_levels=dict(profile.building_levels_json or {}),
-            magic_items=dict(profile.magic_items_json or {}),
-            preferred_army=profile.preferred_army,
-            progression_goal=profile.progression_goal,  # type: ignore[arg-type]
-            notes=profile.notes,
-            completeness=compute_village_completeness(profile),
-            created_at=profile.created_at,
-            updated_at=profile.updated_at,
+        return VillageProfileRead.model_validate(
+            {
+                "id": profile.id,
+                "war_id": profile.war_id,
+                "player_id": profile.player_id,
+                "player_name": profile.player_name,
+                "profile_label": profile.profile_label,
+                "town_hall": profile.town_hall,
+                "builders_total": profile.builders_total,
+                "builder_assignments": assignments,
+                "lab_level": profile.lab_level,
+                "current_research": research,
+                "gold": profile.gold,
+                "elixir": profile.elixir,
+                "dark_elixir": profile.dark_elixir,
+                "gems": profile.gems,
+                "gold_storage_cap": profile.gold_storage_cap,
+                "elixir_storage_cap": profile.elixir_storage_cap,
+                "dark_elixir_storage_cap": profile.dark_elixir_storage_cap,
+                "hero_levels": dict(profile.hero_levels_json or {}),
+                "troop_levels": dict(profile.troop_levels_json or {}),
+                "spell_levels": dict(profile.spell_levels_json or {}),
+                "siege_levels": dict(profile.siege_levels_json or {}),
+                "building_levels": dict(profile.building_levels_json or {}),
+                "magic_items": dict(profile.magic_items_json or {}),
+                "preferred_army": profile.preferred_army,
+                "progression_goal": profile.progression_goal,
+                "notes": profile.notes,
+                "completeness": compute_village_completeness(profile),
+                "created_at": profile.created_at,
+                "updated_at": profile.updated_at,
+            }
         )
 
     @staticmethod
@@ -147,22 +149,24 @@ class VillageProgressionService:
 
     @staticmethod
     def _to_upgrade_read(item: VillageUpgradeItem) -> VillageUpgradeItemRead:
-        return VillageUpgradeItemRead(
-            id=item.id,
-            profile_id=item.profile_id,
-            name=item.name,
-            category=item.category,  # type: ignore[arg-type]
-            from_level=item.from_level,
-            to_level=item.to_level,
-            duration_hours=item.duration_hours,
-            resource_type=item.resource_type,  # type: ignore[arg-type]
-            resource_cost=item.resource_cost,
-            priority=item.priority,  # type: ignore[arg-type]
-            status=item.status,  # type: ignore[arg-type]
-            builder_slot=item.builder_slot,
-            notes=item.notes,
-            created_at=item.created_at,
-            updated_at=item.updated_at,
+        return VillageUpgradeItemRead.model_validate(
+            {
+                "id": item.id,
+                "profile_id": item.profile_id,
+                "name": item.name,
+                "category": item.category,
+                "from_level": item.from_level,
+                "to_level": item.to_level,
+                "duration_hours": item.duration_hours,
+                "resource_type": item.resource_type,
+                "resource_cost": item.resource_cost,
+                "priority": item.priority,
+                "status": item.status,
+                "builder_slot": item.builder_slot,
+                "notes": item.notes,
+                "created_at": item.created_at,
+                "updated_at": item.updated_at,
+            }
         )
 
     @staticmethod
@@ -201,54 +205,58 @@ class VillageProgressionService:
 
     @staticmethod
     def _to_memory_read(rec: MemoryRecord) -> MemoryRecordRead:
-        return MemoryRecordRead(
-            id=rec.id,
-            memory_uid=rec.memory_uid,
-            profile_id=rec.profile_id,
-            war_id=rec.war_id,
-            visual_session_id=rec.visual_session_id,
-            category=rec.category,  # type: ignore[arg-type]
-            title=rec.title,
-            source=rec.source,
-            verification_status=rec.verification_status,  # type: ignore[arg-type]
-            confidence=rec.confidence,
-            content=dict(rec.content_json or {}),
-            user_corrected=rec.user_corrected,
-            correction_note=rec.correction_note,
-            created_at=rec.created_at,
-            updated_at=rec.updated_at,
+        return MemoryRecordRead.model_validate(
+            {
+                "id": rec.id,
+                "memory_uid": rec.memory_uid,
+                "profile_id": rec.profile_id,
+                "war_id": rec.war_id,
+                "visual_session_id": rec.visual_session_id,
+                "category": rec.category,
+                "title": rec.title,
+                "source": rec.source,
+                "verification_status": rec.verification_status,
+                "confidence": rec.confidence,
+                "content": dict(rec.content_json or {}),
+                "user_corrected": rec.user_corrected,
+                "correction_note": rec.correction_note,
+                "created_at": rec.created_at,
+                "updated_at": rec.updated_at,
+            }
         )
 
     @staticmethod
     def _to_chief_read(report: ChiefReviewerReport) -> ChiefReviewerReportRead:
-        return ChiefReviewerReportRead(
-            id=report.id,
-            profile_id=report.profile_id,
-            war_id=report.war_id,
-            visual_session_id=report.visual_session_id,
-            progression_plan_id=report.progression_plan_id,
-            overall_verdict=report.overall_verdict,  # type: ignore[arg-type]
-            executive_summary=report.executive_summary,
-            cross_module_inputs=dict(report.cross_module_inputs_json or {}),
-            conflicts_detected=[
-                ChiefConflictItem.model_validate(c)
-                for c in (report.conflicts_detected_json or [])
-            ],
-            unsupported_claims=list(report.unsupported_claims_json or []),
-            missing_information=list(report.missing_information_json or []),
-            tradeoffs=[
-                ChiefTradeoffItem.model_validate(t) for t in (report.tradeoffs_json or [])
-            ],
-            recommendations=[
-                ChiefRecommendationItem.model_validate(r)
-                for r in (report.recommendations_json or [])
-            ],
-            decisions_requiring_approval=[
-                ChiefApprovalDecision.model_validate(a)
-                for a in (report.decisions_requiring_approval_json or [])
-            ],
-            confidence=report.confidence,
-            created_at=report.created_at,
+        return ChiefReviewerReportRead.model_validate(
+            {
+                "id": report.id,
+                "profile_id": report.profile_id,
+                "war_id": report.war_id,
+                "visual_session_id": report.visual_session_id,
+                "progression_plan_id": report.progression_plan_id,
+                "overall_verdict": report.overall_verdict,
+                "executive_summary": report.executive_summary,
+                "cross_module_inputs": dict(report.cross_module_inputs_json or {}),
+                "conflicts_detected": [
+                    ChiefConflictItem.model_validate(c)
+                    for c in (report.conflicts_detected_json or [])
+                ],
+                "unsupported_claims": list(report.unsupported_claims_json or []),
+                "missing_information": list(report.missing_information_json or []),
+                "tradeoffs": [
+                    ChiefTradeoffItem.model_validate(t) for t in (report.tradeoffs_json or [])
+                ],
+                "recommendations": [
+                    ChiefRecommendationItem.model_validate(r)
+                    for r in (report.recommendations_json or [])
+                ],
+                "decisions_requiring_approval": [
+                    ChiefApprovalDecision.model_validate(a)
+                    for a in (report.decisions_requiring_approval_json or [])
+                ],
+                "confidence": report.confidence,
+                "created_at": report.created_at,
+            }
         )
 
     @staticmethod
