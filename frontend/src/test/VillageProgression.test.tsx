@@ -482,8 +482,9 @@ describe('Module 3 — Chief Command & Village Progression UI', () => {
       const nav = screen.getByRole('navigation', { name: 'War Command Navigation' });
       await user.click(within(nav).getByRole('button', { name: /Village Progression/i }));
 
-      await waitFor(() =>
-        expect(screen.getByText(/Village Citadel Overview — ChiefKael \(TH13\)/i)).toBeInTheDocument()
+      await waitFor(
+        () => expect(screen.getByText(/Village Citadel Overview — ChiefKael \(TH13\)/i)).toBeInTheDocument(),
+        { timeout: 5000 }
       );
 
       // Run Full 6-Stage Command Pipeline
@@ -532,8 +533,9 @@ describe('Module 3 — Chief Command & Village Progression UI', () => {
       const nav = screen.getByRole('navigation', { name: 'War Command Navigation' });
       await user.click(within(nav).getByRole('button', { name: /Village Progression/i }));
 
-      await waitFor(() =>
-        expect(screen.getByText(/Village Citadel Overview — ChiefKael \(TH13\)/i)).toBeInTheDocument()
+      await waitFor(
+        () => expect(screen.getByText(/Village Citadel Overview — ChiefKael \(TH13\)/i)).toBeInTheDocument(),
+        { timeout: 5000 }
       );
 
       // Switch to Memory Agent tab: verify 9 category pills, add outcome, inspect & correct

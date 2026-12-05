@@ -75,7 +75,7 @@ def test_yolov8_adapter_runs_on_real_workspace_screenshot_and_preserves_unverifi
     """When an actual CoC screenshot is present in backend/data/visual_media, run real YOLOv8s inference."""
     sample_jpgs = list((Path(__file__).resolve().parent.parent / "data" / "visual_media").glob("*/*.jpg"))
     adapter = CocBaseRecognitionYoloAdapter()
-    if sample_jpgs:
+    if sample_jpgs and adapter.is_available()[0]:
         bgr = cv2.imread(str(sample_jpgs[0]))
         assert bgr is not None
         cands = adapter.detect(bgr, include_unclassified_proposals=False, max_proposals=40)

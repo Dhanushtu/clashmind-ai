@@ -1,0 +1,32 @@
+# Virtual environments & caches
+.venv/
+venv/
+backend/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+frontend/node_modules/
+frontend/dist/
+
+# Local databases, uploads & dev artifacts
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+backend/clashmind.db*
+backend/data/visual_media/
+
+# Tests & docs
+backend/tests/
+docs/
+*.md
+!README.md
+
+# Large optional local-only PyTorch weights (ultralytics/torch not in requirements.txt)
+backend/models/*.pt
+
+# Secrets & local env
+.env
+.env.*
+!.env.example

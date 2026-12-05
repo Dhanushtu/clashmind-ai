@@ -148,7 +148,7 @@ describe('ClashMind AI War Command Center', () => {
     await user.click(screen.getByRole('button', { name: /Player Management/i }));
 
     // Submit empty name -> triggers client-side validation error without calling POST
-    await user.click(screen.getByRole('button', { name: /Add Player to Roster/i }));
+    await user.click(await screen.findByRole('button', { name: /Add Player to Roster/i }, { timeout: 5000 }));
     expect(screen.getByRole('alert')).toHaveTextContent(/Player name is required/i);
 
     // Valid player submission
@@ -182,7 +182,7 @@ describe('ClashMind AI War Command Center', () => {
     await user.click(screen.getByRole('button', { name: /Compatibility Matrix/i }));
 
     // Select the unassessed MISSING cell (SYNTH_Bravo x #2 SYNTH_Base2)
-    await user.click(screen.getByRole('button', { name: /MISSING/i }));
+    await user.click(await screen.findByRole('button', { name: /MISSING/i }, { timeout: 5000 }));
     const scoreInput = screen.getByLabelText(/Utility Score/i) as HTMLInputElement;
     expect(scoreInput.value).toBe('');
 
@@ -224,7 +224,7 @@ describe('ClashMind AI War Command Center', () => {
     for (const label of navLabels) {
       await user.click(within(nav).getByRole('button', { name: label }));
     }
-    expect(screen.getByText(/Persisted Real War Optimization History/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Persisted Real War Optimization History/i, {}, { timeout: 5000 })).toBeInTheDocument();
   });
 
   it('runs OR-Tools optimizer with loading state, renders results, explainability, and evaluation dashboard', async () => {

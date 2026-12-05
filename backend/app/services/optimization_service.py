@@ -300,28 +300,30 @@ def execute_and_persist_optimization(
         },
     )
 
-    return OptimizerRunResponse(
-        run_id=run_record.id,
-        war_id=state.war_id,
-        war_name=state.war_name,
-        created_at=run_record.created_at,
-        solver_name=run_record.solver_name,
-        solver_status=opt_output.solver_status,  # type: ignore[arg-type]
-        is_optimal=opt_output.is_optimal,
-        require_full_target_coverage=run_record.require_full_target_coverage,
-        status_detail=opt_output.status_detail,
-        total_utility=run_record.total_utility,
-        assignment_count=run_record.assignment_count,
-        unassigned_available_target_count=unassigned_available_count,
-        optimizer_execution_time_ms=run_record.optimizer_execution_time_ms,
-        model_init_time_ms=opt_output.model_init_time_ms,
-        solver_solve_time_ms=opt_output.solver_solve_time_ms,
-        timing_methodology=opt_output.timing_methodology,
-        assignments=assignments_schema,
-        unassigned_players=unassigned_players_schema,
-        unassigned_targets=unassigned_targets_schema,
-        baseline_comparison=baseline_schema,
-        provenance_notes=provenance_notes,
+    return OptimizerRunResponse.model_validate(
+        {
+            "run_id": run_record.id,
+            "war_id": state.war_id,
+            "war_name": state.war_name,
+            "created_at": run_record.created_at,
+            "solver_name": run_record.solver_name,
+            "solver_status": opt_output.solver_status,
+            "is_optimal": opt_output.is_optimal,
+            "require_full_target_coverage": run_record.require_full_target_coverage,
+            "status_detail": opt_output.status_detail,
+            "total_utility": run_record.total_utility,
+            "assignment_count": run_record.assignment_count,
+            "unassigned_available_target_count": unassigned_available_count,
+            "optimizer_execution_time_ms": run_record.optimizer_execution_time_ms,
+            "model_init_time_ms": opt_output.model_init_time_ms,
+            "solver_solve_time_ms": opt_output.solver_solve_time_ms,
+            "timing_methodology": opt_output.timing_methodology,
+            "assignments": assignments_schema,
+            "unassigned_players": unassigned_players_schema,
+            "unassigned_targets": unassigned_targets_schema,
+            "baseline_comparison": baseline_schema,
+            "provenance_notes": provenance_notes,
+        }
     )
 
 

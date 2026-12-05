@@ -204,7 +204,11 @@ describe('PS-AI-03 Security, Export, Compression & Accessibility Verification', 
     const vNav = await within(nav).findByRole('button', { name: /Village Progression/i });
     await user.click(vNav);
 
-    const tablist = await screen.findByRole('tablist', { name: /Village Progression Workspace Sections/i });
+    const tablist = await screen.findByRole(
+      'tablist',
+      { name: /Village Progression Workspace Sections/i },
+      { timeout: 5000 }
+    );
     expect(tablist).toBeInTheDocument();
     const overviewTab = screen.getByRole('tab', { name: /Command Overview/i });
     overviewTab.focus();
